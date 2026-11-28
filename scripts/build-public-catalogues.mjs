@@ -43,6 +43,9 @@ async function fetchWordPress(endpoint, source) {
     const url = new URL(endpoint);
     url.searchParams.set('per_page', '100');
     url.searchParams.set('page', String(page));
+    url.searchParams.set('status', 'publish');
+    url.searchParams.set('orderby', 'id');
+    url.searchParams.set('order', 'asc');
     url.searchParams.set('_fields', source.fullText ? 'id,date,link,title,excerpt,content' : 'id,date,link,title,excerpt');
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
@@ -52,22 +55,53 @@ async function fetchWordPress(endpoint, source) {
           error.retryable = response.status === 429 || response.status >= 500;
           throw error;
         }
-        return { posts: await response.json(), totalPages: Number(response.headers.get('x-wp-totalpages') || 1) };
+        const posts = await response.json();
+        const rawTotal = response.headers.get('x-wp-total'), rawPages = response.headers.get('x-wp-totalpages');
+        const total = Number(rawTotal), totalPages = Number(rawPages);
+        if (!rawTotal || !rawPages || !Number.isSafeInteger(total) || total < 1 || totalPages !== Math.ceil(total / 100) || !Array.isArray(posts)) {
+          throw new Error(source.label + ' returned unusable pagination metadata for page ' + page);
+        }
+        if (posts.length !== Math.min(100, total - (page - 1) * 100) || posts.some(post =>
+          !Number.isSafeInteger(post.id) || !post.date || !post.link || typeof post.title?.rendered !== 'string')) {
+          throw new Error(source.label + ' returned incomplete or malformed posts for page ' + page);
+        }
+        return { posts, total, totalPages };
       } catch (error) {
         if (error.retryable === false || attempt === 3) throw error;
         await new Promise(resolve => setTimeout(resolve, attempt * 1000));
       }
     }
   }
-  const first = await fetchPage(1);
-  const posts = [...first.posts];
-  const pages = Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) => index + 2);
-  const concurrency = 4;
-  for (let index = 0; index < pages.length; index += concurrency) {
-    const batches = await Promise.all(pages.slice(index, index + concurrency).map(fetchPage));
-    for (const batch of batches) posts.push(...batch.posts);
+  async function fetchCompleteSnapshot() {
+    const first = await fetchPage(1);
+    const posts = [...first.posts];
+    const pages = Array.from({ length: first.totalPages - 1 }, (_, index) => index + 2);
+    const concurrency = 4;
+    for (let index = 0; index < pages.length; index += concurrency) {
+      const batches = await Promise.all(pages.slice(index, index + concurrency).map(fetchPage));
+      for (const batch of batches) {
+        if (batch.total !== first.total) throw new Error(source.label + ' changed during pagination');
+        posts.push(...batch.posts);
+      }
+    }
+    if (posts.length !== first.total || posts.some((post, index) => index && post.id <= posts[index - 1].id)) {
+      throw new Error(source.label + ' snapshot did not contain every post exactly once in ID order');
+    }
+    // Detect publishing/unpublishing while the earlier offsets were being loaded.
+    const end = await fetchPage(first.totalPages);
+    if (end.total !== first.total || end.posts.some((post, index) => post.id !== posts[posts.length - end.posts.length + index].id)) {
+      throw new Error(source.label + ' changed during pagination');
+    }
+    console.log(source.label + ': verified ' + posts.length + ' unique public posts against WordPress');
+    return posts;
   }
-  if (!posts.length) throw new Error(`${source.label} returned no public posts.`);
+  let posts;
+  try { posts = await fetchCompleteSnapshot(); }
+  catch (error) {
+    if (error.retryable === false) throw error;
+    console.warn(error.message + '; retrying the complete snapshot once');
+    posts = await fetchCompleteSnapshot();
+  }
   return posts.map(post => {
     const title = plain(post.title?.rendered);
     const excerpt = [...plain(post.excerpt?.rendered)].slice(0, 420).join('');

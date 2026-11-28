@@ -75,6 +75,23 @@ async function main() {
   assert.equal(await page.locator('#catalogue-source').inputValue(), 'all');
   assert.equal(await page.locator('script:not([src])').count(), 0);
   report.checks.push('shared query and filter restoration; source/type labels; all/any matching; reset and focus; invalid filters and escaped input');
+  // The Chosen Path entry point must keep every original post, even when the combined catalogue merges related versions.
+  const archiveResponse = await context.request.get(base + '/library/chosen-path/catalogue.json');
+  assert(archiveResponse.ok());
+  const archive = await archiveResponse.json();
+  assert(archive.documents.length > 0, 'Chosen Path archive is not empty');
+  assert.equal(new Set(archive.documents.map(doc => doc.id)).size, archive.documents.length);
+  await page.goto(base + '/library/search/?source=chosen-path', { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('#catalogue-source').inputValue(), 'chosen-path');
+  assert((await page.locator('#catalogue-status').innerText()).startsWith(archive.documents.length.toLocaleString('en-GB') + ' items found'));
+  await page.locator('#catalogue-query').fill('Who gets to change a service when the commissioner and provider agree it’s working');
+  assert.match(await page.locator('.catalogue-result h3').first().innerText(), /^Who gets to change a service when the commissioner and provider agree it’s working/);
+  await page.locator('#catalogue-query').fill('Transduction issue 249');
+  assert.match(await page.locator('.catalogue-result h3').first().innerText(), /Issue #249/);
+  await page.locator('#catalogue-query').fill('cybernetcis');
+  assert((await page.locator('#catalogue-status').innerText()).includes('close matches'));
+  assert(await page.locator('.catalogue-result').count() > 0);
+  report.checks.push('Chosen Path entry point exposes its complete unique archive, exact-title and issue searches rank first, and typo tolerance remains');
   const railway = 'https://chosen-path.org/2021/02/03/this-intriguing-image-contains-two-possibilities-for-organisations-and-the-people-who-spend-their-lives-in-them/';
   for (const phrase of ['original org chart', 'original org chat', 'Daniel McCallum', 'Lake Erie railroad', 'nourishing root ball']) {
     await page.goto(base + '/library/search/?q=' + encodeURIComponent(phrase), { waitUntil: 'networkidle' });

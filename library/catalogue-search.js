@@ -15,6 +15,9 @@
   const sourceTypes = { library: 'Curated library entry', 'chosen-path': 'Writing archive', syscoi: 'Community link record' };
   const pageSize = 24;
   let catalogue, activeTopic = 'all', visible = pageSize, current = [], closeMatches = false;
+  const catalogues = new Map();
+  const combined = Boolean(source && !missingPage);
+  let loadVersion = 0;
   const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
   function queryFromMissingPath() {
@@ -55,9 +58,20 @@
     return true;
   }
 
+  function normalisePhrase(value) {
+    return String(value ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
+      .replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  function hasPhrase(text, phrase) {
+    return phrase && (" " + text + " ").includes(" " + phrase + " ");
+  }
+
   function scoreDocuments(terms, allowCloseMatches = false) {
     if (!terms.length) return catalogue.documents.map((document, position) => ({ document, position, score: 0 }));
     const scores = new Map(), counts = new Map();
+    const phrase = normalisePhrase(query.value);
+    const phraseTerms = terms.map(normalisePhrase);
     for (const term of terms) {
       const positions = new Map((catalogue.index[term] || []).map(position => [position, 5]));
       if (allowCloseMatches && term.length >= 4 && term.length <= 32) {
@@ -71,12 +85,20 @@
       }
     }
     return [...scores].filter(([position]) => match?.value === 'any' || counts.get(position) === terms.length).map(([position, score]) => {
-      const document = catalogue.documents[position], title = document.title.toLowerCase(), excerpt = (document.excerpt || '').toLowerCase();
+      const document = catalogue.documents[position];
+      const title = normalisePhrase(document.title), excerpt = normalisePhrase(document.excerpt);
+      const titleWords = phraseTerms.filter(term => hasPhrase(title, term)).length;
+      const inTitle = hasPhrase(title, phrase), inExcerpt = hasPhrase(excerpt, phrase);
       const close = allowCloseMatches && score < terms.length * 5;
-      for (const term of terms) { if (title.includes(term)) score += 4; else if (excerpt.includes(term)) score += 1; }
-      if (title.includes(query.value.trim().toLowerCase())) score += 8;
+      score += titleWords * 8;
+      for (const term of phraseTerms) if (hasPhrase(excerpt, term)) score += 2;
+      if (inTitle) score += title === phrase ? 60 : 36;
+      else if (titleWords === terms.length) score += 16;
+      if (inExcerpt) score += 14;
       const aliases = tokenise(document.searchAliases || '');
-      if (aliases.length && terms.every(term => aliases.includes(term) || (allowCloseMatches && term.length >= 4 && aliases.some(alias => oneEditApart(term, alias))))) score += 6;
+      if (aliases.length && terms.every(term => aliases.includes(term) || (allowCloseMatches && term.length >= 4 && aliases.some(alias => oneEditApart(term, alias))))) score += 12;
+      // Keep named issues searchable while moving incidental mentions in roundups below articles.
+      if (!inTitle && /^(?:transduction\b.*\bissue\b|looking at the horizon\b)/i.test(document.title)) score -= inExcerpt ? 5 : 10;
       return { document, position, score, close };
     });
   }
@@ -153,14 +175,52 @@
 
   function selectTopic(next) { activeTopic = next; markTopic(); apply(); }
 
+  function loadCatalogue(path) {
+    if (!catalogues.has(path)) {
+      const request = fetch(path).then(response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      }).catch(error => { catalogues.delete(path); throw error; });
+      catalogues.set(path, request);
+    }
+    return catalogues.get(path);
+  }
+
+  const defaultPath = missingPage ? '/library/search/catalogue.json' : 'catalogue.json';
+  const chosenPath = '/library/chosen-path/catalogue.json';
+  const combinedSources = [
+    { key: 'chosen-path', label: 'Chosen Path' },
+    { key: 'syscoi', label: 'Systems Community of Inquiry' },
+    { key: 'library', label: 'Antlerboy public library' },
+  ];
+
+  function refreshYears(preserve) {
+    year.innerHTML = '<option value="all">All years</option>' + catalogue.years.map(value => `<option value="${escape(value)}">${escape(value)}</option>`).join('');
+    if (preserve && catalogue.years.includes(preserve)) year.value = preserve;
+  }
+
+  async function switchCatalogue(restore = false) {
+    const version = ++loadVersion;
+    const scope = restore ? new URL(location.href).searchParams.get('source') : source?.value;
+    const path = combined && scope === 'chosen-path' ? chosenPath : defaultPath;
+    let data;
+    try { data = await loadCatalogue(path); }
+    catch (error) { if (version !== loadVersion) return; throw error; }
+    if (version !== loadVersion) return;
+    catalogue = data;
+    refreshYears(year.value);
+    if (restore) restoreState();
+    apply();
+  }
+
   async function start() {
     try {
-      const response = await fetch(missingPage ? '/library/search/catalogue.json' : 'catalogue.json');
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      catalogue = await response.json();
-      if (source && catalogue.sources?.length > 1) source.insertAdjacentHTML('beforeend', catalogue.sources.map(item => `<option value="${escape(item.key)}">${escape(item.label)}</option>`).join(''));
+      const scope = new URL(location.href).searchParams.get('source');
+      catalogue = await loadCatalogue(combined && scope === 'chosen-path' ? chosenPath : defaultPath);
+      const sources = combined ? combinedSources : catalogue.sources;
+      if (source && sources?.length > 1) source.insertAdjacentHTML('beforeend', sources.map(item => `<option value="${escape(item.key)}">${escape(item.label)}</option>`).join(''));
       else if (source) source.closest('.field').classList.add('hidden');
-      year.insertAdjacentHTML('beforeend', catalogue.years.map(value => `<option value="${escape(value)}">${escape(value)}</option>`).join(''));
+      refreshYears();
       topics.innerHTML = `<button class="topic active" type="button" data-topic="all" aria-pressed="true">All themes</button>${catalogue.topics.map(topic => `<button class="topic" type="button" data-topic="${escape(topic.key)}" aria-pressed="false">${escape(topic.label)}</button>`).join('')}`;
       topics.addEventListener('click', event => { const button = event.target.closest('button[data-topic]'); if (button) selectTopic(button.dataset.topic); });
       restoreState();
@@ -175,15 +235,29 @@
   document.querySelector('#catalogue-form')?.addEventListener('submit', event => { event.preventDefault(); apply(); });
   year.addEventListener('change', apply);
   sort.addEventListener('change', apply);
-  source?.addEventListener('change', apply);
+  source?.addEventListener('change', () => {
+    if (!combined) return apply();
+    switchCatalogue().catch(() => {
+      status.textContent = 'That catalogue could not be loaded. Please try again.';
+      results.innerHTML = '';
+      more.classList.add('hidden');
+    });
+  });
   match?.addEventListener('change', apply);
-  window.addEventListener('popstate', () => { if (catalogue) { restoreState(); apply(); } });
+  window.addEventListener('popstate', () => {
+    if (!catalogue) return;
+    if (combined) switchCatalogue(true).catch(() => { status.textContent = 'That catalogue could not be loaded. Please try again.'; });
+    else { restoreState(); apply(); }
+  });
   more.addEventListener('click', () => { visible += pageSize; render(); });
   clear.addEventListener('click', () => {
     query.value = ''; year.value = 'all'; sort.value = 'relevance';
     if (source) source.value = 'all';
     if (match) match.value = missingPage ? 'any' : 'all';
-    selectTopic('all'); query.focus();
+    activeTopic = 'all'; markTopic();
+    if (combined) switchCatalogue().catch(() => { status.textContent = 'That catalogue could not be loaded. Please try again.'; });
+    else apply();
+    query.focus();
   });
   start();
 })();
