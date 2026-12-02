@@ -1,6 +1,6 @@
 {
   "title": "Benjamin P Taylor public work library",
-  "updated": "2026-11-25",
+  "updated": "2026-12-02",
   "pages": [
     {
       "slug": "seven-ways",
@@ -6028,6 +6028,22 @@
         "articles-and-essays",
         "public-service-transformation",
         "public-service-writing"
+      ]
+    },
+    {
+      "title": "The AntlerBoy’s Version of Standards",
+      "year": 2015,
+      "date": "2015-09-27",
+      "format": "Written interview excerpt",
+      "url": "https://business901.com/blog1/the-antlerboys-version-of-standards/",
+      "description": "A conversation about capability, discretion, standards, and the conditions that let people improve their work.",
+      "tags": [
+        "writing",
+        "practice"
+      ],
+      "pages": [
+        "podcasts",
+        "articles-and-essays"
       ]
     }
   ]
