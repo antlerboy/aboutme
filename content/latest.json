@@ -1,32 +1,32 @@
 [
   {
-    "topic": "procurement-direct-awards",
-    "source": "Chosen Path · 22 November 2026",
-    "title": "On direct awards, frameworks, and a fair fight for public consultancy",
-    "summary": "Why winning a place on a framework can still leave a supplier outside the contest, and five proposals for changing how buyers choose.",
-    "href": "https://chosen-path.org/2026/11/22/direct-awards-frameworks-and-a-fair-fight/",
-    "link_label": "Read the argument",
-    "reviewed_on": "2026-11-22",
+    "topic": "pattern-language",
+    "source": "SysCoI · 11 December 2026",
+    "title": "What is a pattern language? Start at the entrance",
+    "summary": "A sheltered front door gives you time to arrive. It might also give every caller a clear view of your bedroom. What did we forget to ask?",
+    "href": "https://stream.syscoi.com/2026/12/11/what-is-a-pattern-language-start-at-the-entrance/",
+    "link_label": "Read the essay",
+    "reviewed_on": "2026-12-12",
     "evergreen": true
   },
   {
-    "topic": "relational-public-services-practice",
-    "source": "Practical guide and browser tool · Benjamin P Taylor",
-    "title": "Relational public services: follow the decision",
-    "summary": "Trace what happens as a person's account becomes a service record, a management report, and a decision. Includes a fictional case and a working tool.",
-    "href": "/relational/",
-    "link_label": "Try the guide",
-    "reviewed_on": "2026-11-22",
+    "topic": "home-care-rota",
+    "source": "Chosen Path · 10 December 2026",
+    "title": "The Government Digital Service and the home-care rota",
+    "summary": "Two women cancel a home-care visit for quite different reasons. How much of that difference survives the trip from a telephone call to a council contract?",
+    "href": "https://chosen-path.org/2026/12/10/the-government-digital-service-and-the-home-care-rota/",
+    "link_label": "Follow the two calls",
+    "reviewed_on": "2026-12-12",
     "evergreen": true
   },
   {
     "topic": "systems-change-for-young-people",
-    "source": "Free guide · Benjamin P Taylor",
-    "title": "Making things change: a guide for young people",
-    "summary": "Two illustrated, 32-page working drafts about purpose, power, organisation, action, and learning, with questions to try on a real change.",
+    "source": "Two new maps · 10 December 2026",
+    "title": "Making things change",
+    "summary": "Which question would you start with? Put the two maps side by side to compare the systems practice and systems change editions of the guide for young people.",
     "href": "/library/making-things-change/",
-    "link_label": "Read both editions",
-    "reviewed_on": "2026-11-22",
+    "link_label": "Compare the maps",
+    "reviewed_on": "2026-12-12",
     "evergreen": true
   }
 ]

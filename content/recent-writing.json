@@ -1,8 +1,202 @@
 {
-  "checked": "2026-11-11",
+  "checked": "2026-12-12",
   "coverage_start": "2026-09-21",
   "author": "Benjamin P Taylor",
   "works": [
+    {
+      "title": "What is a pattern language? Start at the entrance",
+      "date": "2026-12-11",
+      "url": "https://stream.syscoi.com/2026/12/11/what-is-a-pattern-language-start-at-the-entrance/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on SysCoI.",
+      "description": "A front door can give you a moment to leave the street behind. Would you want a market stall to do the same? David Ing, Christopher Alexander, and the circumstances in which a pattern works.",
+      "tags": [
+        "systems",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "SysCoI"
+    },
+    {
+      "title": "The Government Digital Service and the home-care rota",
+      "date": "2026-12-10",
+      "url": "https://chosen-path.org/2026/12/10/the-government-digital-service-and-the-home-care-rota/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Two women cancel a home-care visit for quite different reasons. How much of that difference survives the trip from a telephone call to a council contract?",
+      "tags": [
+        "public-services",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "What have you learnt from my map?",
+      "date": "2026-12-06",
+      "url": "https://chosen-path.org/2026/12/06/what-have-you-learnt-from-my-map/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "I can draw my cycle route well enough for you to follow it. What have you learnt about how I find my way to work?",
+      "tags": [
+        "systems",
+        "evidence",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Different ways of being right: Alan Fiske, Jane Jacobs, and Trevor Hilder on the moral organisation of social life",
+      "date": "2026-12-04",
+      "url": "https://chosen-path.org/2026/12/04/different-ways-of-being-right-fiske-jacobs-hilder/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Should you pay a friend for helping you move house? An offer that strikes one person as fair may strike another as an insult.",
+      "tags": [
+        "systems",
+        "ethics",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Continuity of care – what can a relationship change?",
+      "date": "2026-12-04",
+      "url": "https://chosen-path.org/2026/12/04/continuity-of-care-what-can-a-relationship-change/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "A missed shower, a daughter calling in before work, and a cancellation that looks perfectly straightforward on the rota. What would count as evidence that continuity matters?",
+      "tags": [
+        "public-services",
+        "evidence",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Recognising Oshry human systems practice (proposal for the SCiO Competency Framework) – Taylor (2026)",
+      "date": "2026-12-02",
+      "url": "https://stream.syscoi.com/2026/12/02/recognising-oshry-human-systems-practice-proposal-for-the-scio-competency-framework-taylor-2026/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on SysCoI.",
+      "description": "A proposal to SCiO. How could an assessor tell whether a practitioner had used Barry Oshry’s work to change a relationship at work?",
+      "tags": [
+        "systems",
+        "practice",
+        "power",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "SysCoI"
+    },
+    {
+      "title": "Mental models, context, and regulation – Taylor (2026)",
+      "date": "2026-12-01",
+      "url": "https://stream.syscoi.com/2026/12/01/mental-models-context-and-regulation-taylor-2026/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on SysCoI.",
+      "description": "A rule that predicts how much stock you’ll order may tell me remarkably little about how you decide. Two papers on what we can infer from successful regulation.",
+      "tags": [
+        "systems",
+        "evidence",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "SysCoI"
+    },
+    {
+      "title": "Who gets to change a service when the commissioner and provider agree it’s working?",
+      "date": "2026-11-26",
+      "url": "https://chosen-path.org/2026/11/26/who-gets-to-change-a-service-when-the-commissioner-and-provider-agree/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "The commissioner and the provider agree that a service is working. How does the person using it get them to change their minds?",
+      "tags": [
+        "public-services",
+        "power",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Start Somewhere, place-based change, and the Viable System Model",
+      "date": "2026-11-25",
+      "url": "https://chosen-path.org/2026/11/25/start-somewhere-place-based-change-and-the-viable-system-model/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "What happens to the knowledge people acquire about a place if nobody has the authority to act on it? A reading of work in Lochaber through Stafford Beer’s Viable System Model.",
+      "tags": [
+        "systems",
+        "public-services",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Devolution needs councils that can say ‘none of the above’",
+      "date": "2026-11-24",
+      "url": "https://chosen-path.org/2026/11/24/devolution-needs-councils-that-can-say-none-of-the-above/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "What room does a council have to propose an option that Whitehall left off the list and still get a say in where the money goes?",
+      "tags": [
+        "public-services",
+        "power",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "On direct awards, frameworks, and who gets a fair fight for public consultancy",
+      "date": "2026-11-22",
+      "url": "https://chosen-path.org/2026/11/22/direct-awards-frameworks-and-a-fair-fight/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Getting on to a framework and being invited to compete are two different things. Five changes to how public bodies buy consultancy.",
+      "tags": [
+        "public-services",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Dead Air, or songs that sound better at the wrong speed",
+      "date": "2026-11-21",
+      "url": "https://chosen-path.org/2026/11/21/dead-air-oxygen-student-radio/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Our student radio show had a regular feature called ‘Songs That Sound Better at the Wrong Speed’. We found one.",
+      "tags": [
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "On the rewards of not succeeding",
+      "date": "2026-11-17",
+      "url": "https://chosen-path.org/2026/11/17/on-the-rewards-of-not-succeeding/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Some of the rewards of being a troublemaker depend on the trouble continuing. What might we have to give up if we succeeded?",
+      "tags": [
+        "change",
+        "power",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
     {
       "title": "Making things change: a guide to systems change for young people",
       "date": "2026-11-10",
@@ -233,6 +427,26 @@
   ],
   "newsletter_issues": [
     {
+      "title": "Transduction – leading transformation – Issue #250",
+      "date": "2026-12-04",
+      "url": "https://chosen-path.org/2026/12/04/transduction-leading-transformation-issue-250/"
+    },
+    {
+      "title": "Transduction – leading transformation – Issue #249",
+      "date": "2026-11-27",
+      "url": "https://chosen-path.org/2026/11/27/transduction-leading-transformation-issue-249/"
+    },
+    {
+      "title": "Transduction – leading transformation – Issue #248",
+      "date": "2026-11-20",
+      "url": "https://chosen-path.org/2026/11/20/transduction-leading-transformation-issue-248/"
+    },
+    {
+      "title": "Transduction – leading transformation – Issue #247",
+      "date": "2026-11-13",
+      "url": "https://chosen-path.org/2026/11/13/transduction-leading-transformation-issue-247/"
+    },
+    {
       "title": "Transduction – leading transformation – Issue #246",
       "date": "2026-11-06",
       "url": "https://chosen-path.org/2026/11/06/transduction-leading-transformation-issue-246/"
@@ -276,8 +490,8 @@
   "authorship_note": "WordPress publisher identity is insufficient: SysCoI originals were read and distinguished from curation. Chosen Path pointer to Myron and SysCoI pointer to systems leadership are aliases. The two later leadership posts are components of the combined essay.",
   "successful_cutoff": "2026-11-11T14:00:00+00:00",
   "source_review": {
-    "chosen_path": "Native public post list since 4 November inspected, all three records read. Guide article 5730 and newsletter 5724 added; existing article 5703 retained.",
-    "syscoi": "Native public post list since 4 November inspected. Post 29454 points to the same original guide; three other items are third-party curation. Full public catalogues refreshed separately.",
-    "date_note": "Original publication dates retained. Two PDF versions remain one authored work."
+    "chosen_path": "Selected essays and four issues of Transduction from the public archive through 10 December 2026.",
+    "syscoi": "The pattern language essay, the proposal on Oshry, and the papers on mental models are original work. Links to other authors’ writing remain in the full catalogue.",
+    "date_note": "Dates follow each publisher’s displayed local date. The articles are a selection, not a complete index."
   }
 }
