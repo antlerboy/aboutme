@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=f02fea4a7ec47efb':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=d25a50bf0bdabe73':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -664,7 +664,10 @@ function mountAlbum(root,db,images,inside) {
   const related=db.cross?.[n]||[];
   const lead='<p class="ft-lead">'+es(guideLine(n))+'</p>';
   const who=people.length?'<div class="ft-roster"><span>On the tree</span>'+ls(people,i=>whoBtn(i))+'</div>':'';
-  const after='<section class="ft-after">'+(references.length?'<details><summary>Published records and sources ('+references.length+')</summary><ul>'+ls(references,([name,url])=>'<li><a target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+es(url)+'">'+es(name)+' ↗</a></li>')+'</ul></details>':'')+
+  const family=(db.records||[]).filter(row=>!row[1]&&row[5].includes(n));
+  const testimony=family.length?'<details class="ft-memory"><summary>Family recollections ('+family.length+')</summary>'+
+   ls(family,([title,,,note])=>'<p><strong>'+es(title)+'</strong><br>'+es(note)+'</p>')+'</details>':'';
+  const after='<section class="ft-after">'+testimony+(references.length?'<details><summary>Published records and sources ('+references.length+')</summary><ul>'+ls(references,([name,url])=>'<li><a target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+es(url)+'">'+es(name)+' ↗</a></li>')+'</ul></details>':'')+
    (suggestions.length?'<div class="ft-qrel"><strong>Questions for the family</strong>'+ls(suggestions.slice(0,3),t=>action('gototopic:'+t.id,es(t.t),'tm-text'))+'</div>':'')+
    (related.length?'<h3>Related stories</h3>'+ls(related,k=>action('read:'+k,'<b>'+es(S[k-1].title)+'</b><small>'+es(guideLine(k))+'</small>','ft-shelf')):'')+'</section>';
   const intro='<div class="tm-label">'+es(s.when)+'</div><h2>'+es(s.title)+'</h2>'+lead;
@@ -2041,7 +2044,7 @@ function mountAlbum(root,db,images,inside) {
   let layer='photo',fanPick=0,lookMissing='ancestors';
   const placesFor=id=>byPerson(id).map(e=>e.p);
   function coverageHTML(){
-   const mode=layer,names={photo:'Named photo',story:'Stories',record:'Published sources',place:'Map entries'};
+   const mode=layer,names={photo:'Named photo',story:'Stories',record:'Sources',place:'Map entries'};
    const members=[{id:anchor,depth:0,cell:0,uncertain:false}],unique=new Set();
    for(let n=0;n<31;n++){
     const z=members[n];if(z.id)unique.add(z.id);
@@ -2305,7 +2308,7 @@ function mountAlbum(root,db,images,inside) {
   // an original, or background to a place. Do not infer proof from a mention.
   const recordTypes=[...new Set(db.records.map(row=>row[2]))].sort((a,b)=>a.localeCompare(b,'en'));
   const registryIndex=db.records.map(([title,url,kind,note,ids,stories,code])=>
-    norm([title,new URL(url).hostname,kind,note,code,...ids.flatMap(i=>[rm[i].n,rm[i].full,rm[i].search]),...stories.flatMap(i=>[S[i-1].title,storyPlaces(i)])].join(' ')));
+    norm([title,url?new URL(url).hostname:'',kind,note,code,...ids.flatMap(i=>[rm[i].n,rm[i].full,rm[i].search]),...stories.flatMap(i=>[S[i-1].title,storyPlaces(i)])].join(' ')));
   const registryOrder=db.records.map((_,i)=>i).sort((a,b)=>db.records[a][0].localeCompare(db.records[b][0],'en-GB',{numeric:true}));
   let refWho=0,refLimit=18,refTerm='',refType='',refOne=-1;
   const refFor=(id,caption='')=>str('refs:'+id,es(caption||'Sources · '+db.cited[id].length),'tm-text');
@@ -2327,7 +2330,7 @@ function mountAlbum(root,db,images,inside) {
   }
   function registryShell(){
    const pick=as(0,'Everyone')+ls(byname,p=>as(p.id,p.n+' · '+db.cited[p.id].length));
-   return '<section class="fp-registry"><h3>Published sources</h3><p>'+es(db.registryIntro)+'</p>'+
+   return '<section class="fp-registry"><h3>Records and family recollections</h3><p>'+es(db.registryIntro)+'</p>'+
     '<div class="fp-ref-controls"><label>Search titles and notes<input id="family-rquery" type="search" autocomplete="off" placeholder="Name, street, year, archive, or reference"></label>'+
     '<label>Filed with<select id="family-rwho">'+pick+'</select></label><label>Type of source<select id="family-rtype">'+as('','All types')+ls(recordTypes,k=>as(k,k))+'</select></label>'+
     str('refclear','Clear filters','tm-text')+'</div><div id="family-files"></div><div id="family-rcount" role="status"></div><div id="family-ritems"></div>'+
@@ -2335,10 +2338,10 @@ function mountAlbum(root,db,images,inside) {
   }
   function sourceItem(index){
    const [title,url,kind,note,ids,stories,code]=db.records[index];
-   const site=new URL(url).hostname.replace(/^www\./,'');
+   const site=url?new URL(url).hostname.replace(/^www\./,''):'';
    const origin=site+(url.startsWith('http://')?' · HTTP':'');
    return '<article class="fp-sourceitem"><div><span class="fp-sourcecat">'+es(kind)+(code?' · '+es(code):'')+'</span><h4>'+es(title)+'</h4>'+
-    '<div class="fp-links">'+linksHTML([[origin,url]])+'</div></div><div>'+
+    (url?'<div class="fp-links">'+linksHTML([[origin,url]])+'</div>':'')+'</div><div>'+
     (note?'<p>'+es(note)+'</p>':'')+
     (ids.length?'<div class="fp-refnames"><span>Filed with</span>'+ls(ids,id=>keyBtn(id,'','tm-text'))+'</div>':'')+
     (stories.length?'<div class="fp-refsbooks">'+ls(stories,n=>stbtn(n,n+' · '+S[n-1].title))+'</div>':'')+
@@ -2349,9 +2352,9 @@ function mountAlbum(root,db,images,inside) {
      (!refType||db.records[i][2]===refType)&&(!refWho||db.cited[refWho].includes(i))&&words.every(w=>registryIndex[i].includes(w)));
    const count=fst('rcount');
    count.innerHTML='<b>'+list.length+(list.length===1?' reference':' references')+'</b> '+
-    (refOne>=0?str('refclear','See all sources','tm-text'):refWho?keyBtn(refWho,rm[refWho].n+' on the tree','tm-text')+shareLink('refs'+refWho,'Copy person’s sources'):' · '+new Set(list.map(i=>db.records[i][1])).size+' web addresses');
+    (refOne>=0?str('refclear','See all sources','tm-text'):refWho?keyBtn(refWho,rm[refWho].n+' on the tree','tm-text')+shareLink('refs'+refWho,'Copy person’s sources'):' · '+new Set(list.map(i=>db.records[i][1]).filter(Boolean)).size+' web addresses');
    fst('files').innerHTML=refWho&&refOne===-1?paperRow(refWho):'';
-   fst('ritems').innerHTML=(list.length?ls(list.slice(0,refLimit),sourceItem):'<p>No published reference here. Try another surname, or clear a filter.</p>')+
+   fst('ritems').innerHTML=(list.length?ls(list.slice(0,refLimit),sourceItem):'<p>No matching reference here. Try another surname, or clear a filter.</p>')+
     (list.length>refLimit?str('refmore','Show the next '+Math.min(list.length-refLimit,18)+' of '+(list.length-refLimit)+' remaining','fp-dark'):'')
   }
   function mountRefs(){
@@ -2370,7 +2373,7 @@ function mountAlbum(root,db,images,inside) {
    else if(what==='refclear')openSources();
    else if(what==='refmore'){
     const i=refLimit;refLimit+=18;applyRefs();
-    const el=fst('ritems').children[i];if(el){el.scrollIntoView({block:'start'});el.querySelector('a')?.focus({preventScroll:true})}
+    const el=fst('ritems').children[i];if(el){el.scrollIntoView({block:'start'});el.querySelector('a,button')?.focus({preventScroll:true})}
    }else return false;
    return true
   }
