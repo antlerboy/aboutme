@@ -1316,7 +1316,7 @@ function mountAlbum(root,db,images,inside) {
    else viewbox('zoom',arg==='in'?1.24:1/1.24)
   }
 
-  let qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSent='',whoAnswers='';
+  let qPictures=false,qSkip=false,qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSent='',whoAnswers='';
   const qAnswers=new Map();
   const qTaken=()=>Array.from(qAnswers).filter(([,v])=>v.trim()).sort((e,r)=>e[0]-r[0]);
   const qNumber=(t,i)=>10*(t.id-1)+i+1;
@@ -1346,7 +1346,13 @@ function mountAlbum(root,db,images,inside) {
    46:'145A',47:'145A',55:'148A',59:'84C',65:'112A',66:'112D',67:'118A',69:'40A',78:'35B',85:'84A',86:'151A',104:'50C',108:'82A',120:'50A',
    127:'107B',128:'150A',130:'85C',131:'106A',134:'107A',135:'149A',137:'116A',138:'116B',
    141:'53A',142:'53A',143:'53A',144:'53A',145:'53C',146:'106A',147:'53B',148:'53A',149:'53B',150:'53A',
-   167:'83D',168:'83E',169:'39A',170:'83F',172:'36A',176:'57B',177:'58A',179:'113A',180:'111B',184:'114B',185:'114B',186:'110A',191:'1A',193:'1B',195:'92A',196:'92A'
+   161:'39B',167:'83D',168:'83E',169:'39A',170:'83F',172:'36A',176:'57B',177:'58A',179:'113A',180:'111B',184:'114B',185:'114B',186:'110B',191:'1A',193:'1B',195:'92A',196:'92A',
+   201:'111B',202:'112B',203:'119C',204:'58A',205:'55A',206:'40A',207:'42C',208:'42D',209:'44A',210:'83A',
+   211:'133C',212:'134C',213:'135B',214:'136A',215:'105A',216:'108A',217:'72C',219:'109A',220:'115C',
+   221:'60A',222:'117A',223:'60A',224:'60A',225:'139C',226:'123B',227:'129A',228:'131B',229:'132A',230:'96A',
+   231:'141A',232:'15B',233:'141B',234:'93A',235:'66C',236:'97B',237:'59A',238:'59B',239:'141A',240:'142A',
+   241:'4A',242:'91B',243:'91A',244:'89A',246:'5C',247:'121C',248:'99D',249:'90A',250:'143B',
+   251:'63A',252:'63B',253:'140A',254:'101A',255:'7A',256:'64C',257:'103B',258:'11B',259:'14B',260:'6A'
   };
   function qPhotoButton(n){
    if(!qImages[n])return '';
@@ -1416,10 +1422,17 @@ function mountAlbum(root,db,images,inside) {
     alert(({limit:'Please choose a text file smaller than 4 MB.',author:'This file has a different name on it. Open the album in a separate tab to read it.',version:'The questions in this file differ from this edition. Open the file as text to check the wording.',empty:'No answers found. Choose the file you saved after answering.',duplicate:'This file has two answers to one question. Check the file and try again.'})[e.message]||'Choose ‘My family notes.txt’ or a completed copy of ‘Questions for the family.txt’. Your answers here are unchanged.')
    }
   }
+  function qFits(t,q,i,words){
+   const n=qNumber(t,i),sel=qImages[n];
+   if(qPictures&&!sel)return false;
+   if(qSkip&&(qAnswers.get(n)||'').trim())return false;
+   const hay=norm([t.t,q,qPrint(n),sel||'',...t.p.map(k=>rm[k].n),...t.p.map(k=>rm[k].search)].join(' '));
+   return words.every(w=>hay.includes(w))
+  }
   function qSide(){
    let words=norm(qFilter).split(' ').filter(Boolean);
-   let matches=db.topics.filter(t=>words.every(w=>norm([t.t,...t.qs,...t.p.map(n=>rm[n].n),...t.p.map(n=>rm[n].search),...t.qs.map((z,i)=>qPrint(qNumber(t,i)))].join(' ')).includes(w)));
-   getFt('topiclist').innerHTML=ls(matches,t=>str('qa:'+t.id,'<small>'+pad(t.id)+'</small><span>'+es(t.t)+'</span><b id="ft-ans'+t.id+'"></b>',t.id===qPick&&!qReview&&!qBrowse?'ft-current':''))||'<p>Try a different word.</p>';
+   let matches=db.topics.filter(t=>t.qs.some((q,i)=>qFits(t,q,i,words)));
+   getFt('topiclist').innerHTML=ls(matches,t=>str('qa:'+t.id,'<small>'+pad(t.id)+'</small><span>'+es(t.t)+'</span><b id="ft-ans'+t.id+'"></b>',t.id===qPick&&!qReview&&!qBrowse?'ft-current':''))||'<p>No matching subjects.</p>';
    qUpdate()
   }
   function qUpdate(){
@@ -1451,21 +1464,20 @@ function mountAlbum(root,db,images,inside) {
     arr.join('')+'<div class="tm-wrap">'+(t.id>1?str('qa:'+(t.id-1),'‹ Previous set'):'')+str('qa:review','My answers','tm-deep')+(t.id<db.topics.length?str('qa:'+(t.id+1),'Next set ›'):'')+'</div>'
   }
   function qListed(){
-   return '<div class="qa-indexhead"><span id="ft-visible"></span>'+str('qa:review','My answers','tm-deep')+'</div>'+ls(db.topics,t=>qEditor(t,true))+'<div class="tm-wrap">'+str('qa:review','My answers','tm-deep')+'</div>'
+   return '<div class="qa-indexhead"><span id="ft-visible"></span>'+str('qa:review','My answers','tm-deep')+'</div><p hidden id="ft-none">No questions match. '+str('qa:list','Clear search and filters')+'</p>'+ls(db.topics,t=>qEditor(t,true))+'<div class="tm-wrap">'+str('qa:review','My answers','tm-deep')+'</div>'
   }
   function qMatch(){
    let count=0,words=norm(qFilter).split(' ').filter(Boolean);
    for(const t of db.topics){
     const block=getFt('block'+t.id);let active=false;
-    const keys=[t.t,...t.p.map(i=>rm[i].n),...t.p.map(i=>rm[i].search)].join(' ');
     t.qs.forEach((q,i)=>{
      const n=qNumber(t,i),part=getFt('answer'+n).parentElement;
-     const wanted=words.every(w=>norm([keys,qPrint(n),q].join(' ')).includes(w));
+     const wanted=qFits(t,q,i,words);
      part.hidden=!wanted;if(wanted){active=true;count++}
     });
     block.hidden=!active
    }
-   getFt('visible').textContent=count===1?'1 question':count+' questions'
+   getFt('visible').textContent=count===1?'1 question':count+' questions';getFt('none').hidden=!!count
   }
   function qCheck(){
    const prev=qTaken().map(([n])=>n),ids=[...new Set(prev.map(n=>1+Math.floor((n-1)/10)))];
@@ -1489,11 +1501,12 @@ function mountAlbum(root,db,images,inside) {
     window.addEventListener('beforeunload',qWarn);
     getFt('questions').addEventListener('input',e=>{
      let t=e.target;
-     if(t===getFt('topicfind')){
-      qFilter=t.value;
+     if(t===getFt('topicfind')||t===getFt('filterphoto')||t===getFt('filterskip')){
+      qFilter=getFt('topicfind').value;qPictures=getFt('filterphoto').checked;qSkip=getFt('filterskip').checked;
       if(!qBrowse){
        qReview=false;qBrowse=true;
-       const a=getFt('answers');a.innerHTML=qListed()
+       const a=getFt('answers'),select=getFt('topic');select.value='';a.innerHTML=qListed();a.prepend(select);
+       if(!select.querySelector('option[value=""]'))select.insertAdjacentHTML('afterbegin',as('','Jump to a topic…'));select.value=''
       }
       qSide();qMatch();
       if(window.innerWidth>=740&&getFt('answers').getBoundingClientRect().top<0)getFt('answers').scrollIntoView({block:'start'});
@@ -1506,13 +1519,13 @@ function mountAlbum(root,db,images,inside) {
     })
    }
    qPick=+id&&db.topics[id-1]?+id:qPick||1;
-   if(id!=='review')qFilter='';
+   if(id!=='review'||qBrowse){qFilter='';qSkip=false;qPictures=false}
    qBrowse=id==='list'||(!id&&(!qPick||!getFt('answers')||qBrowse));
    qReview=id==='review'&&qTaken().length>0;
    setPane('questions');
-   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>There are '+db.topics.length+' sets of ten. Answer as few as you like. <strong>Save or copy your answers before closing this page.</strong> They stay in this tab. You can reopen a saved text file here.</p></div>'+
-    '<div class="tm-wrap">'+str('qa:list','See all 200')+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
-   const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all 200 questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div id="ft-topiclist"></div></aside>';
+   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>Answer any question you like. Try a name, a place, or a picture number. <strong>Before closing this tab, use ‘My answers’ to save or copy your notes.</strong> You can reopen a saved file here.</p></div>'+
+    '<div class="tm-wrap">'+str('qa:list','See all '+(db.topics.length*10))+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
+   const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all '+(db.topics.length*10)+' questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div class="qa-toggles"><label><input type="checkbox" id="ft-filterphoto"'+(qPictures?' checked':'')+'> With pictures</label><label><input type="checkbox" id="ft-filterskip"'+(qSkip?' checked':'')+'> Unanswered</label></div><div id="ft-topiclist"></div></aside>';
    getFt('questions').innerHTML=head+'<input id="ft-import" type="file" hidden accept=".txt,text/plain"><p id="ft-restore" hidden role="status"></p><div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
    getFt('import').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)qImport(file)};
    if(qBrowse){getFt('topic').insertAdjacentHTML('afterbegin',as('', 'Jump to a topic…'));qMatch()}
