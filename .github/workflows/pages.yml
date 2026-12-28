@@ -160,6 +160,11 @@ jobs:
         uses: actions/configure-pages@v6
         with:
           enablement: true
+      - name: Include the unlisted album outside the catalogue and analytics
+        run: |
+          test ! -e _site/Taylor-Donnelly
+          grep -q 'name="robots" content="noindex' Taylor-Donnelly/index.html
+          cp -R Taylor-Donnelly _site/Taylor-Donnelly
       - name: Upload public site
         uses: actions/upload-pages-artifact@v5
         with:
