@@ -565,4 +565,13 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
  .tm .qa-head .tm-wrap{gap:4px}
 }
 
+.tm #ft-answers .qa-illustration{border:1px solid var(--rule);background:var(--page);padding:6px 12px;color:var(--pines);font-size:14px;margin:0 0 10px}
+.tm #ft-answers .qa-illustration:hover,.tm #ft-answers .qa-illustration[aria-expanded="true"]{background:var(--pines);color:white}
+.qa-print{text-align:center;background:#f2efe8;border-radius:.35rem;margin-bottom:10px}
+#ft-answers .qa-print .tm-art{display:block;width:100%;padding:0;background:#e7e3d8}
+#ft-answers .qa-print img{display:block;width:100%;max-height:47svh;object-fit:contain;cursor:zoom-in}
+#ft-answers .qa-print p{font-size:14px;margin:0;padding:5px 10px}
+#ft-restore{border-left:4px solid var(--pines);padding:10px 14px;font-size:15px;background:#ecf0e6}
+#ft-import[hidden],#ft-restore[hidden],.qa-print[hidden]{display:none!important}
+
 .tm .k-tour-source{font-size:13px;color:#405d55} .tm .k-tour-source strong{padding-right:6px}.tm .tm-snippet{height:auto}

@@ -34,9 +34,9 @@
  async function movie(video,note){
   try{
    let u=await unbox('film.bin','video/mp4');if(!video.isConnected)return;
-   video.src=u;note.textContent='2 minutes 33 seconds · Silent film';
+   video.src=u;note.textContent='2 minutes 49 seconds · Silent film';
    video.onerror=()=>{note.textContent='This browser can’t play the film. Try opening the invitation in Safari or Chrome.'};
-   video.play().catch(()=>{if(video.isConnected)note.textContent='Press play to start the film. Silent · 2 min 33 sec'})
+   video.play().catch(()=>{if(video.isConnected)note.textContent='Press play to start the film. Silent · 2 min 49 sec'})
   }catch{
    if(note.isConnected)note.textContent='The film couldn’t load. Check the connection, then reopen the film.'
   }
@@ -150,7 +150,7 @@ function mountAlbum(root,db,images,inside) {
  const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
  const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
  const trim=x=>+x.toFixed(1);
- const sizes={gb:[-1.53,52.23,6.96,3.96,0.612],ldn:[-.177,51.497,.696,.308,.623],eu:[8.6,50.4,30,12.2,.643],world:[14,10,315,132,.86],usa:[-113.5,37.4,25.5,11.4,.787]};
+ const sizes={gb:[-1.53,52.23,6.96,3.96,0.612],ldn:[-.177,51.497,.696,.308,.623],eu:[8.6,49.35,30,14.6,.643],world:[14,10,315,132,.86],usa:[-113.5,37.4,25.5,11.4,.787]};
  function auto(e){
   const k=P[e.p],zones=[k.zone,...(e.o?[P[e.o].zone]:[])];
   if(zones.every(v=>v==='ldn'))return 'ldn';
@@ -642,7 +642,7 @@ function mountAlbum(root,db,images,inside) {
   let sel=item(db.start),pick=0,zone='all',scope='place',bag=byTown[sel.p],runTimer=null,playing=false;
   let wanted=new Set(),win=0,shown=true,wide=false,freeFrame=null,middle=null,treeModel=null,centreTree=true;
   const nodeMaps=new Map(),tiny=()=>window.innerWidth<=730,clip=(x,a,b)=>Math.max(a,Math.min(b,x));
-  const otherGuide=priv?'':str('album','Stories')+str('pictures','Photos')+(db.web?str('film','Film','k-film','Watch the family film · 2 min 33 sec'):'')+str('feedback',db.ui[17],'k-contact',db.ui[18]);
+  const otherGuide=priv?'':str('album','Stories')+str('pictures','Photos')+(db.web?str('film','Film','k-film','Watch the family film · 2 min 49 sec'):'')+str('feedback',db.ui[17],'k-contact',db.ui[18]);
   const tabbar='<nav class="k-switch" aria-label="Family album">'+str('main','Map &amp; tree')+str('full','Full tree','ft-go')+(!priv?str('questions','Questions'):'')+str('tour','Tour')+otherGuide+'</nav>';
   const led=(txt,id,opts,descr)=>'<label class="k-dropdown"><span>'+txt+'</span><select id="ka-'+id+'" aria-label="'+descr+'">'+opts+'</select></label>';
   const detail='<div id="ka-detail"></div>';
@@ -719,7 +719,7 @@ function mountAlbum(root,db,images,inside) {
   function inScope(k){return zone==='all'||zone==='world'||(zone==='eu'&&marea(k)!=='world')||zone===marea(k)||(zone==='gb'&&marea(k)==='ldn')}
   const frameFit={
    gb:[-1.77,52.39,6.05,3.75,.627],ldn:[-.213,51.484,.651,.318,.635],
-   world:[14,10,315,132,.86],eu:[9.65,50.12,27.2,13.6,.64]};
+   world:[14,10,315,132,.86],eu:[9.65,49.35,28.5,14.6,.64]};
   function paintMap(){
    let W=controls.map.clientWidth||620,H=controls.map.clientHeight||360;
    const all=zone==='all',little=W<475;
@@ -1083,7 +1083,7 @@ function mountAlbum(root,db,images,inside) {
    if(social(id,i))return social(id,i);
    if(a.pa.includes(i))return (b.sex==='F'?'Mother':b.sex==='M'?'Father':'Parent')+(a.ties.includes(i)?' (TBC)':'');
    if(a.ch.includes(i))return (b.sex==='F'?'Daughter':b.sex==='M'?'Son':'Child')+(b.ties.includes(id)?' (TBC)':'');
-   if(sp)return (sp.status==='Parents'?'Co-parent':sp.id===1||sp.status.includes('marriage')||sp.status.includes('Married')||sp.year?(b.sex==='F'?'Wife':'Husband'):'Partner')+(sp.year?' · '+sp.year:'')+(sp.q?' (TBC)':'');
+   if(sp)return (sp.past?(b.sex==='F'?'Former wife':'Former husband'):sp.status==='Parents'?'Co-parent':sp.id===1||sp.status.includes('marriage')||sp.status.includes('Married')||sp.year?(b.sex==='F'?'Wife':'Husband'):'Partner')+(sp.year?' · '+sp.year:'')+(sp.q?' (TBC)':'');
    return b.sex==='F'?'Sister':b.sex==='M'?'Brother':'Sibling'
   };
   function setPane(mode){
@@ -1339,7 +1339,82 @@ function mountAlbum(root,db,images,inside) {
    let link=URL.createObjectURL(new Blob(['\ufeff',qSummary(all)],{type:'text/plain;charset=utf-8'}));
    a.download=all?'Questions for the family.txt':'My family notes.txt';a.href=link;root.appendChild(a);a.click();a.remove();
    setTimeout(()=>URL.revokeObjectURL(link),15000);
-   if(!all){qSent=qSummary();getFt('status').textContent='Check your Downloads folder for ‘My family notes.txt’. You can send the file with an email or a message.'}
+   if(!all){qSent=qSummary();getFt('status').textContent='Check your Downloads folder for ‘My family notes.txt’. To carry on later, choose ‘Open saved answers’ and select that file.'}
+  }
+  const qImages={
+   19:'1B',21:'146A',22:'147C',24:'146C',27:'146D',28:'146E',29:'147B',30:'147E',33:'145C',34:'145C',36:'148D',37:'148E',
+   46:'145A',47:'145A',55:'148A',59:'84C',65:'112A',66:'112D',67:'118A',69:'40A',78:'35B',85:'84A',86:'151A',104:'50C',108:'82A',120:'50A',
+   127:'107B',128:'150A',130:'85C',131:'106A',134:'107A',135:'149A',137:'116A',138:'116B',
+   141:'53A',142:'53A',143:'53A',144:'53A',145:'53C',146:'106A',147:'53B',148:'53A',149:'53B',150:'53A',
+   167:'83D',168:'83E',169:'39A',170:'83F',172:'36A',176:'57B',177:'58A',179:'113A',180:'111B',184:'114B',185:'114B',186:'110A',191:'1A',193:'1B',195:'92A',196:'92A'
+  };
+  function qPhotoButton(n){
+   if(!qImages[n])return '';
+   return str('qa:photo-'+n,'View picture '+qImages[n],'qa-illustration').replace('data-kin=','aria-expanded="false" aria-controls="ft-image'+n+'" data-kin=')+'<div hidden id="ft-image'+n+'" class="qa-print"></div>'
+  }
+  function qView(n){
+   let ref=qImages[n],slot=getFt('image'+n);
+   if(!slot||!ref)return;
+   const page=+ref.slice(0,-1),pos=ref.charCodeAt(ref.length-1)-65,k=S[page-1].pics[pos],btn=slot.previousElementSibling;
+   slot.hidden=!slot.hidden;
+   btn.setAttribute('aria-expanded',String(!slot.hidden));
+   btn.textContent=slot.hidden?'View picture '+ref:'Hide picture '+ref;
+   if(!slot.hidden&&!slot.childElementCount){
+    slot.innerHTML=picture(k).replace('data-do="pic:'+k+'"','data-do="pic:'+k+'~'+page+'"')+'<p>'+es(docTitle(k))+' · '+action('pic:'+k+'~'+page,'Enlarge','tm-text')+'</p>'
+   }
+  }
+  function qReadText(txt){
+   const earlier=line=>line.replace(new RegExp('\\b'+db.formerFirst+'\\b','g'),rm[1].short);
+   const lines=txt.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+   if(!['Notes for the family tree','Questions for the family'].includes(lines[0])||txt.includes('\u0000'))throw Error('format');
+   let header=true,by='',only=false,active=0,answer=[],items=new Map(),count=0;
+   const flush=()=>{
+    let v=answer.join('\n').trim();
+    if(active&&v){
+     if(items.has(active))throw Error('duplicate');
+     items.set(active,v)
+    }
+    answer=[]
+   };
+   for(let i=1;i<lines.length;i++){
+    let line=lines[i],tag=line.match(/^Q(\d{3})\s+(.+)$/);
+    if(tag){
+     let n=Number(tag[1]),t=db.topics[Math.floor((n-1)/10)];
+     if(!t||earlier(tag[2].trim())!==t.qs[(n-1)%10])throw Error('version');
+     flush();active=n;header=false;count++;continue
+    }
+    if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]&&/^Q\d{3}\s+/.test(lines[i+3]||'')){i+=2;continue}
+    if(header){
+     if(line.startsWith('From '))by=line.slice(5).trim();
+     else if(earlier(line)===db.ui[20])only=true;
+     else if(line.trim()&&!db.topics.some(t=>t.t===earlier(line)))throw Error('format')
+    }else answer.push(line)
+   }
+   flush();
+   if(!count||!items.size)throw Error('empty');
+   return {by,only,items}
+  }
+  async function qImport(file){
+   if(!file)return;
+   const alert=msg=>{const m=getFt('restore');m.textContent=msg;m.hidden=false;m.scrollIntoView({block:'nearest'})};
+   try{
+    if(file.size>4000000)throw Error('limit');
+    let original=await file.text(),{by,only,items}=qReadText(original);
+    if(whoAnswers.trim()&&by&&norm(whoAnswers.trim())!==norm(by))throw Error('author');
+    let kept=[],added=0,prior=qTaken().length;
+    for(const [n,v]of items){
+     let here=(qAnswers.get(n)||'').trim();
+     if(!here){qAnswers.set(n,v);added++}
+     else if(here!==v)kept.push(qPrint(n))
+    }
+    if(!whoAnswers.trim()&&by)whoAnswers=by;
+    if(only)qOnly=true;
+    if(!prior&&!kept.length&&qSummary()===original.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim())qSent=qSummary();
+    openQuestions('review');
+    alert((added?'Opened '+added+(added===1?' answer.':' answers.'):'No new answers.')+(kept.length?' Kept the answers you typed here for '+kept.join(', ')+'. The versions in the file are different.':'')+' The file on your device is unchanged. Save a new copy after editing.')
+   }catch(e){
+    alert(({limit:'Please choose a text file smaller than 4 MB.',author:'This file has a different name on it. Open the album in a separate tab to read it.',version:'The questions in this file differ from this edition. Open the file as text to check the wording.',empty:'No answers found. Choose the file you saved after answering.',duplicate:'This file has two answers to one question. Check the file and try again.'})[e.message]||'Choose ‘My family notes.txt’ or a completed copy of ‘Questions for the family.txt’. Your answers here are unchanged.')
+   }
   }
   function qSide(){
    let words=norm(qFilter).split(' ').filter(Boolean);
@@ -1362,13 +1437,13 @@ function mountAlbum(root,db,images,inside) {
     const href='mailto:'+db.web.reply+'?subject='+encodeURIComponent('Family tree · '+(whoAnswers.trim()||'Answers'))+'&body='+encodeURIComponent(msg);
     let tooBig=href.length>1800;
     email.href=tooBig?'mailto:'+db.web.reply+'?subject=Family%20tree%20notes':href;
-    email.textContent=tooBig?db.ui[20]:db.ui[21];big.hidden=!tooBig
+    email.textContent=tooBig?db.ui[21]:db.ui[22];big.hidden=!tooBig
    }
   }
   function qEditor(t,plain=false){
    const arr=t.qs.map((q,i)=>{
     const n=qNumber(t,i),id='answer'+n;
-    return '<div class="qa-q"><label for="ft-'+id+'"><small>'+qPrint(n)+'</small>'+es(q)+'</label><textarea rows="2" id="ft-'+id+'" data-answer="'+n+'" placeholder="Your answer, if you know…">'+es(qAnswers.get(n)||'')+'</textarea></div>'
+    return '<div class="qa-q"><label for="ft-'+id+'"><small>'+qPrint(n)+'</small>'+es(q)+'</label>'+qPhotoButton(n)+'<textarea rows="2" id="ft-'+id+'" data-answer="'+n+'" placeholder="Your answer, if you know…">'+es(qAnswers.get(n)||'')+'</textarea></div>'
    });
    if(plain)return '<section class="qa-block" id="ft-block'+t.id+'"><div class="qa-line"><h2>'+es(t.t)+'</h2>'+str('qa:'+t.id,'Open this set')+'</div>'+arr.join('')+'</section>';
    return '<h2>'+es(t.t)+'</h2><div class="qa-help">If someone told you the story, it helps to know who. '+shareLink('q'+t.id,'Copy link to these questions')+'</div>'+
@@ -1397,11 +1472,11 @@ function mountAlbum(root,db,images,inside) {
    return '<h2>Your answers</h2><p>Check the text below. You can go back and change any answer. Nothing is sent until you send the message yourself.</p>'+
     '<div class="tm-wrap">'+ls(ids,n=>str('qa:'+n,'Edit · '+es(db.topics[n-1].t)))+'</div>'+
     '<label for="ft-author">Your name or how you’re related (optional)</label><input id="ft-author" autocomplete="off" value="'+es(whoAnswers)+'">'+
-    '<label class="qa-tick"><input type="checkbox" id="ft-qonly"'+(qOnly?' checked':'')+db.ui[22]+
+    '<label class="qa-tick"><input type="checkbox" id="ft-qonly"'+(qOnly?' checked':'')+db.ui[23]+
     '<textarea id="ft-result" rows="10" aria-label="Answers to copy" readonly></textarea>'+
     '<div class="tm-wrap">'+str('qa:copy','Copy my answers','tm-deep')+str('qa:save','Save as a text file')+(db.web?.reply?'<a id="ft-mail"></a>':'')+'</div>'+
     '<p id="ft-bigmail" hidden>Your answers may be too long for a mail link. Copy and paste them into the email, or attach the saved file.</p><p id="ft-status" role="status"></p>'+
-    db.ui[23]
+    db.ui[24]
   }
   function qWarn(e){
    if(qTaken().length&&qSummary()!==qSent){e.preventDefault();e.returnValue=''}
@@ -1435,10 +1510,11 @@ function mountAlbum(root,db,images,inside) {
    qBrowse=id==='list'||(!id&&(!qPick||!getFt('answers')||qBrowse));
    qReview=id==='review'&&qTaken().length>0;
    setPane('questions');
-   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>There are '+db.topics.length+' sets of ten. Answer as few as you like. <strong>Save or copy your answers before closing this page.</strong> They stay in this tab while it’s open.</p></div>'+
-    '<div class="tm-wrap">'+str('qa:list','See all 200')+str('qa:all','Download questions')+str('qa:review','My answers','tm-deep')+'</div></div>';
+   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>There are '+db.topics.length+' sets of ten. Answer as few as you like. <strong>Save or copy your answers before closing this page.</strong> They stay in this tab. You can reopen a saved text file here.</p></div>'+
+    '<div class="tm-wrap">'+str('qa:list','See all 200')+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
    const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all 200 questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div id="ft-topiclist"></div></aside>';
-   getFt('questions').innerHTML=head+'<div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
+   getFt('questions').innerHTML=head+'<input id="ft-import" type="file" hidden accept=".txt,text/plain"><p id="ft-restore" hidden role="status"></p><div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
+   getFt('import').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)qImport(file)};
    if(qBrowse){getFt('topic').insertAdjacentHTML('afterbegin',as('', 'Jump to a topic…'));qMatch()}
    getFt('topic').value=qReview||qBrowse?'':qPick;
    getFt('topic').onchange=e=>openQuestions(e.target.value);
@@ -1447,6 +1523,8 @@ function mountAlbum(root,db,images,inside) {
    if(old==='questions'&&id&&window.innerWidth<740)getFt('answers').scrollIntoView({block:'start'})
   }
   async function qAction(arg){
+   if(arg==='load'){getFt('import').click();return}
+   if(arg.startsWith('photo-')){qView(+arg.slice(6));return}
    if(arg==='all'||arg==='save'){qSave(arg==='all');return}
    if(arg==='copy'){
     const text=qSummary();
