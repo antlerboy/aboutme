@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=35ec44db45531922':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=ce376873367d9b19':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
