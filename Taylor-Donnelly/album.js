@@ -1317,20 +1317,22 @@ function mountAlbum(root,db,images,inside) {
   }
 
   let qPictures=false,qSkip=false,qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSent='',whoAnswers='';
-  const qAnswers=new Map();
+  const qAnswers=new Map(),oldText=new Map();
+  const qTotal=()=>db.topics.reduce((n,t)=>n+t.qs.filter(Boolean).length,0);
+  const qWording=(t,i)=>t.qs[i]||oldText.get(qNumber(t,i))||'';
   const qTaken=()=>Array.from(qAnswers).filter(([,v])=>v.trim()).sort((e,r)=>e[0]-r[0]);
   const qNumber=(t,i)=>10*(t.id-1)+i+1;
   const qPrint=n=>'Q'+String(n).padStart(3,'0');
   function qSummary(all=false){
    let last=0;
-   let rows=all?db.topics.flatMap(t=>t.qs.map((q,i)=>[qNumber(t,i),''])):qTaken();
+   let rows=all?db.topics.flatMap(t=>t.qs.flatMap((q,i)=>q?[[qNumber(t,i),'']]:[])):qTaken();
    const arr=[all?'Questions for the family':'Notes for the family tree'];
    if(!all&&whoAnswers.trim())arr.push('From '+whoAnswers.trim());
    if(!all&&qOnly)arr.push(db.ui[19]);
    for(const [n,ans]of rows){
     let t=db.topics[Math.floor((n-1)/10)];
     if(last!==t.id){arr.push(t.t);last=t.id}
-    arr.push(qPrint(n)+'  '+t.qs[(n-1)%10]+(all?'\n\n':('\n'+ans.trim())))
+    arr.push(qPrint(n)+'  '+qWording(t,(n-1)%10)+(all?'\n\n':('\n'+ans.trim())))
    }
    return arr.join('\n\n')
   }
@@ -1373,10 +1375,10 @@ function mountAlbum(root,db,images,inside) {
    const earlier=line=>line.replace(new RegExp('\\b'+db.formerFirst+'\\b','g'),rm[1].short);
    const lines=txt.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
    if(!['Notes for the family tree','Questions for the family'].includes(lines[0])||txt.includes('\u0000'))throw Error('format');
-   let header=true,by='',only=false,active=0,answer=[],items=new Map(),count=0;
+   let header=true,by='',only=false,active=0,answer=[],items=new Map(),legacy=new Map(),count=0;
    const flush=()=>{
     let v=answer.join('\n').trim();
-    if(active&&v){
+    if(active&&v&&v.toLowerCase()!=='remove this question'){
      if(items.has(active))throw Error('duplicate');
      items.set(active,v)
     }
@@ -1386,10 +1388,16 @@ function mountAlbum(root,db,images,inside) {
     let line=lines[i],tag=line.match(/^Q(\d{3})\s+(.+)$/);
     if(tag){
      let n=Number(tag[1]),t=db.topics[Math.floor((n-1)/10)];
-     if(!t||earlier(tag[2].trim())!==t.qs[(n-1)%10])throw Error('version');
+     if(!t)throw Error('version');
+     const q=t.qs[(n-1)%10],title=earlier(tag[2].trim());
+     if(!q)legacy.set(n,'Earlier note '+qPrint(n));
+     else if(title!==q&&title!==t.prior?.[n])throw Error('version');
      flush();active=n;header=false;count++;continue
     }
-    if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]&&/^Q\d{3}\s+/.test(lines[i+3]||'')){i+=2;continue}
+    if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]){
+     let j=i+2;while(j<lines.length&&!lines[j].trim())j++;
+     if(/^Q\d{3}\s+/.test(lines[j]||'')){i=j-1;continue}
+    }
     if(header){
      if(line.startsWith('From '))by=line.slice(5).trim();
      else if(earlier(line)===db.ui[20])only=true;
@@ -1398,17 +1406,18 @@ function mountAlbum(root,db,images,inside) {
    }
    flush();
    if(!count||!items.size)throw Error('empty');
-   return {by,only,items}
+   return {by,only,items,legacy}
   }
   async function qImport(file){
    if(!file)return;
    const alert=msg=>{const m=getFt('restore');m.textContent=msg;m.hidden=false;m.scrollIntoView({block:'nearest'})};
    try{
     if(file.size>4000000)throw Error('limit');
-    let original=await file.text(),{by,only,items}=qReadText(original);
+    let original=await file.text(),{by,only,items,legacy}=qReadText(original);
     if(whoAnswers.trim()&&by&&norm(whoAnswers.trim())!==norm(by))throw Error('author');
     let kept=[],added=0,prior=qTaken().length;
     for(const [n,v]of items){
+     if(legacy.has(n))oldText.set(n,legacy.get(n));
      let here=(qAnswers.get(n)||'').trim();
      if(!here){qAnswers.set(n,v);added++}
      else if(here!==v)kept.push(qPrint(n))
@@ -1423,7 +1432,7 @@ function mountAlbum(root,db,images,inside) {
    }
   }
   function qFits(t,q,i,words){
-   const n=qNumber(t,i),sel=qImages[n];
+   const n=qNumber(t,i),sel=qImages[n];q=qWording(t,i);if(!q)return false;
    if(qPictures&&!sel)return false;
    if(qSkip&&(qAnswers.get(n)||'').trim())return false;
    const hay=norm([t.t,q,qPrint(n),sel||'',...t.p.map(k=>rm[k].n),...t.p.map(k=>rm[k].search)].join(' '));
@@ -1455,7 +1464,7 @@ function mountAlbum(root,db,images,inside) {
   }
   function qEditor(t,plain=false){
    const arr=t.qs.map((q,i)=>{
-    const n=qNumber(t,i),id='answer'+n;
+    const n=qNumber(t,i),id='answer'+n;q=qWording(t,i);if(!q)return '';
     return '<div class="qa-q"><label for="ft-'+id+'"><small>'+qPrint(n)+'</small>'+es(q)+'</label>'+qPhotoButton(n)+'<textarea rows="2" id="ft-'+id+'" data-answer="'+n+'" placeholder="Your answer, if you know…">'+es(qAnswers.get(n)||'')+'</textarea></div>'
    });
    if(plain)return '<section class="qa-block" id="ft-block'+t.id+'"><div class="qa-line"><h2>'+es(t.t)+'</h2>'+str('qa:'+t.id,'Open this set')+'</div>'+arr.join('')+'</section>';
@@ -1471,7 +1480,7 @@ function mountAlbum(root,db,images,inside) {
    for(const t of db.topics){
     const block=getFt('block'+t.id);let active=false;
     t.qs.forEach((q,i)=>{
-     const n=qNumber(t,i),part=getFt('answer'+n).parentElement;
+     const n=qNumber(t,i),box=getFt('answer'+n);if(!box)return;const part=box.parentElement;
      const wanted=qFits(t,q,i,words);
      part.hidden=!wanted;if(wanted){active=true;count++}
     });
@@ -1524,8 +1533,8 @@ function mountAlbum(root,db,images,inside) {
    qReview=id==='review'&&qTaken().length>0;
    setPane('questions');
    const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>Answer any question you like. Try a name, a place, or a picture number. <strong>Before closing this tab, use ‘My answers’ to save or copy your notes.</strong> You can reopen a saved file here.</p></div>'+
-    '<div class="tm-wrap">'+str('qa:list','See all '+(db.topics.length*10))+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
-   const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all '+(db.topics.length*10)+' questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div class="qa-toggles"><label><input type="checkbox" id="ft-filterphoto"'+(qPictures?' checked':'')+'> With pictures</label><label><input type="checkbox" id="ft-filterskip"'+(qSkip?' checked':'')+'> Unanswered</label></div><div id="ft-topiclist"></div></aside>';
+    '<div class="tm-wrap">'+str('qa:list','See all '+qTotal())+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
+   const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all '+qTotal()+' questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div class="qa-toggles"><label><input type="checkbox" id="ft-filterphoto"'+(qPictures?' checked':'')+'> With pictures</label><label><input type="checkbox" id="ft-filterskip"'+(qSkip?' checked':'')+'> Unanswered</label></div><div id="ft-topiclist"></div></aside>';
    getFt('questions').innerHTML=head+'<input id="ft-import" type="file" hidden accept=".txt,text/plain"><p id="ft-restore" hidden role="status"></p><div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
    getFt('import').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)qImport(file)};
    if(qBrowse){getFt('topic').insertAdjacentHTML('afterbegin',as('', 'Jump to a topic…'));qMatch()}
