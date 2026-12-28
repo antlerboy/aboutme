@@ -72,7 +72,7 @@
  async function open(raw){
   if(opening)return;
   const end=raw.trim().split('#').pop().trim(),[code,suffix='']=end.split('/');
-  const jump=/^\d{1,3}[A-Z]?$/.test(suffix)?suffix:'';
+  const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos)$/.test(suffix)?suffix:'';
   if(!/^[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
   if(!window.isSecureContext||!window.crypto?.subtle){promptUser('Please open the full link in a current browser using https.');return}
   opening=true;button.disabled=true;panel.hidden=true;
@@ -81,7 +81,7 @@
    const rawBytes=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
    session=await crypto.subtle.importKey('raw',rawBytes,'AES-GCM',false,['decrypt']);rawBytes.fill(0);
    vol=JSON.parse(plain.decode(await unseal('book.bin')));
-   if(vol.formatVersion!==2)throw Error('Version');
+   if(vol.formatVersion!==3)throw Error('Version');
   }catch(err){
     session=null;
     promptUser(err.name==='OperationError'?'The code didn’t open this album. Try the complete link again.':'The album couldn’t be opened. Check your internet connection and try again.');return
@@ -90,7 +90,7 @@
   history.replaceState(null,'',location.pathname+'#'+code+(jump?'/'+jump:''));document.title=vol.uiTitle;
   const assets=vol.assets;delete vol.assets;
   vol.web={film:movie,reply:vol.reply,share:async(suffix,el)=>{
-    if(!/^\d{1,3}[A-Z]?$/.test(suffix))return;
+    if(!/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos)$/.test(suffix))return;
     const value=invitation+'/'+suffix;
     try{await navigator.clipboard.writeText(value);el.textContent='Link copied · family only'}
     catch{const field=document.createElement('input');field.setAttribute('aria-label','Family link to copy');field.readOnly=true;field.value=value;el.after(field);el.textContent='Copy the selected link';field.select()}
@@ -119,7 +119,7 @@ function mountAlbum(root,db,images,inside) {
  const by=(arr,fun)=>arr.map(fun).join(' · '), item=e=>E[e-1];
  const sv=Object.fromEntries(E.map(e=>[e.id,norm([e.id,e.d,e.h,e.b,loc(e.p),e.o&&loc(e.o),e.k,...e.w.map(i=>N[i]),...e.s].join(' '))]));
  const heading=priv?'Family map':db.ui[0];
- const label=priv?db.ui[1]:'Family album  ·  1826–2026';
+ const label=priv?db.ui[1]:'Family album  ·  1799–2026';
  const booklet=priv?'':action('index','All '+S.length+' stories')+action('idpics','Photographs to identify')+action('note:general',db.ui[2],'tm-deep');
  const defaultMain='<div class="tm-top"><div><div class="tm-label">'+label+'</div><h1>'+heading+'</h1></div><div class="tm-wrap tm-quick">'+booklet+'</div></div>';
  const areas={auto:'Follow',gb:'Britain',ldn:'London',eu:'Europe',world:'World'};
@@ -132,7 +132,7 @@ function mountAlbum(root,db,images,inside) {
  '<div class="tm-filter">'+filters+'</div>'+
  '<div class="tm-bed"><div class="tm-left"><div class="tm-controls"><button id="tm-play" type="button" data-do="play" class="tm-play">▶ &nbsp;Play</button>'+
  '<button type="button" id="tm-prev" class="tm-step" data-do="prev" aria-label="Previous entry">‹</button><button type="button" id="tm-next" class="tm-step" data-do="next" aria-label="Next entry">›</button>'+
- '<label class="tm-scale"><span class="tm-rs">Move through the years</span><input aria-label="Year" type="range" id="tm-year" min="1826" max="2026" step="1"></label>'+
+ '<label class="tm-scale"><span class="tm-rs">Move through the years</span><input aria-label="Year" type="range" id="tm-year" min="1799" max="2026" step="1"></label>'+
  opts('speed','Speed',as('1','1×')+as('2','2×')+as('3','3×')+as('0.5','½×'),'tm-speed')+'</div>'+
  '<div class="tm-board" id="tm-board"><div class="tm-surface" id="tm-geo"></div><div id="tm-stamp"></div><div class="tm-zoom">'+action('in','+','','Zoom in')+action('out','−','','Zoom out')+action('centre','⌖','','Centre on this entry')+'</div></div>'+
  '<div class="tm-views" aria-label="Map area">'+keys+'<label class="tm-traces"><input type="checkbox" id="tm-trail" checked> Earlier paths</label></div></div>'+
@@ -150,7 +150,7 @@ function mountAlbum(root,db,images,inside) {
  const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
  const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
  const trim=x=>+x.toFixed(1);
- const sizes={gb:[-1.53,52.23,6.96,3.96,0.612],ldn:[-.177,51.497,.696,.308,.623],eu:[8.6,50.4,30,12.2,.643],world:[-51.7,17.2,161,112,.88],usa:[-113.5,37.4,25.5,11.4,.787]};
+ const sizes={gb:[-1.53,52.23,6.96,3.96,0.612],ldn:[-.177,51.497,.696,.308,.623],eu:[8.6,50.4,30,12.2,.643],world:[14,10,315,132,.86],usa:[-113.5,37.4,25.5,11.4,.787]};
  function auto(e){
   const k=P[e.p],zones=[k.zone,...(e.o?[P[e.o].zone]:[])];
   if(zones.every(v=>v==='ldn'))return 'ldn';
@@ -284,7 +284,7 @@ function mountAlbum(root,db,images,inside) {
   }
   bits+=minor+dots+mainLabel+main;
   field.geo.innerHTML='<svg role="group" aria-label="Map. '+es(age(now)+' · '+loc(place)+' · '+now.h)+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">'+bits+'</svg>';
-  field.stamp.innerHTML='<b>'+es(now.y)+'</b><small>'+es({ldn:'London',gb:'Britain',eu:'Europe',world:'World',usa:'Western US'}[which])+'</small>'+(!inBox(target)?action('centre','Find '+es(loc(place))+' ›'):'');
+  field.stamp.innerHTML='<b>'+es(now.untimed?'Undated':now.y)+'</b><small>'+es({ldn:'London',gb:'Britain',eu:'Europe',world:'World',usa:'Western US'}[which])+'</small>'+(!inBox(target)?action('centre','Find '+es(loc(place))+' ›'):'');
   root.querySelectorAll('.tm-frame').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do==='view:'+view?'true':'false'))
  }
  function frame(){
@@ -325,13 +325,13 @@ function mountAlbum(root,db,images,inside) {
   field.reader.textContent=age(e)+' · '+loc(k)+'. '+e.h+'. '+e.b;
  }
  function drawList(){
-  field.stops.innerHTML=ls(active,(e,i)=>'<button type="button" class="tm-entry" data-do="to:'+i+'" style="--branch:'+C[e.g]+'"><b>'+e.y+'</b><span><strong>'+es(loc(e.p))+(e.q?' <small>TBC</small>':'')+'</strong><span>'+es(e.h)+'</span></span></button>');
+  field.stops.innerHTML=ls(active,(e,i)=>'<button type="button" class="tm-entry" data-do="to:'+i+'" style="--branch:'+C[e.g]+'"><b>'+(e.untimed?'n.d.':e.y)+'</b><span><strong>'+es(loc(e.p))+(e.q?' <small>TBC</small>':'')+'</strong><span>'+es(e.h)+'</span></span></button>');
  }
  function select(i,motion=true,scrolled=false){
   if(!active.length)return;
   pos=Math.min(active.length-1,Math.max(0,i));
   current=active[pos];atEnd=active.length>1&&pos===active.length-1;
-  field.year.value=current.y;field.year.setAttribute('aria-valuetext',age(current));field.year.style.setProperty('--play',100*(current.y-+field.year.min)/Math.max(1,field.year.max-field.year.min)+'%');
+  field.year.classList.toggle('unplaced',!!current.untimed);field.year.value=current.y;field.year.setAttribute('aria-valuetext',age(current));field.year.style.setProperty('--play',100*(current.y-+field.year.min)/Math.max(1,field.year.max-field.year.min)+'%');
   field.prev.disabled=pos===0;field.next.disabled=atEnd||active.length<2;
   field.hint.textContent='Entry '+(pos+1)+' of '+active.length+' · '+[field.section.selectedOptions[0].text.split(' · ')[0],N[field.who.value],field.town.value&&loc(field.town.value)].filter(Boolean).join(' · ');
   const row=qs('.tm-entry[aria-current]');if(row)row.removeAttribute('aria-current');
@@ -382,7 +382,7 @@ function mountAlbum(root,db,images,inside) {
    field.dialog.showModal()
   }
   if(!back)stack.push(ctx);
-  field.bar.innerHTML=(stack.length>1?action('back','‹ Back','tm-back'):'')+'<h2 id="tm-title">'+es(title)+'</h2>'+action('close','×','tm-close','Back to the map');
+  field.bar.innerHTML=(stack.length>1?action('back','‹ Back','tm-back'):'')+'<h2 id="tm-title">'+es(title)+'</h2>'+action('close','×','tm-close','Close');
   field.content.innerHTML=inset;
   field.dialog.scrollTop=0;
   qs('.tm-close').focus({preventScroll:true})
@@ -392,9 +392,59 @@ function mountAlbum(root,db,images,inside) {
   if(!priv&&field.dialog.open){if(get('movie'))get('movie').pause();field.dialog.close()}
   if(!priv){field.content.innerHTML='';if(backEl?.isConnected)backEl.focus({preventScroll:true})}
  }
+ let shelfGroup=0;
+ const idsInStory=id=>(db.peopleByStory||{})[id]||[];
+ const guideLine=id=>db.guides?.[id]||'';
+ const storyEntries=S?S.map(z=>norm([pad(z.id),z.title,z.when,...z.body,z.caption,guideLine(z.id),...idsInStory(z.id).flatMap(i=>[db.rel[i].n,db.rel[i].full,db.rel[i].search])].join(' '))):[];
+ const whoBtn=(i,name='')=>action('gotoperson:'+i,es(name||db.rel[i].n),'ft-who');
+ const sections=()=>'<label class="tm-seek">Family or subject<select id="tm-shelfpick">'+as(0,'All stories')+ls(db.shelves,([title],i)=>as(i+1,title))+'</select></label>';
  function feedList(txt=''){
-  const pattern=norm(txt),show=S.filter(o=>!pattern||pattern.split(' ').every(v=>norm([pad(o.id),o.title,o.when,o.body.join(' '),o.caption].join(' ')).includes(v)));
-  get('chapters').innerHTML=show.length?ls(show,z=>action('read:'+z.id,'<b>'+pad(z.id)+'</b><span><strong>'+es(z.title)+'</strong><small>'+es(z.when)+'</small></span>','tm-ridx')):'<p>No matching stories.</p>'
+  const words=norm(txt).split(' ').filter(Boolean),branch=shelfGroup?db.shelves[shelfGroup-1]:null;
+  const found=branch?branch[2].map(n=>S[n-1]):S;
+  let show=found.filter(o=>!words.length||words.every(v=>storyEntries[o.id-1].includes(v)));
+  if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
+  let top='';
+  if(!words.length&&!branch){
+   const openers=[35,53,147,124,142,5];
+   top='<div class="ft-browse">'+ls(openers,n=>{
+    const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
+    const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
+    return '<div>'+thumbnail+action('read:'+n,es(z.title),'ft-choose')+'<span>'+es(z.when)+'</span></div>'
+   })+'</div><details class="ft-branches"><summary>Browse all nine sections</summary>'+ls(db.shelves,([title,desc,ids],i)=>action('shelf:'+(i+1),'<b>'+es(title)+'</b><small>'+es(desc)+'</small>','ft-shelf'))+'</details>'
+  }
+  let count=show.length===1?'1 story':show.length+' stories';
+  get('chapters').innerHTML=top+(branch?'<p class="ft-lead">'+es(branch[1])+'</p>':'')+
+   '<div class="ft-count">'+count+(words.length||branch?action('shelf:0','Clear filters','tm-text'):'')+'</div>'+
+   (show.length?ls(show,z=>action('read:'+z.id,'<b>'+pad(z.id)+'</b><span><strong>'+es(z.title)+'</strong><small>'+es(z.when)+'</small><span class="ft-sentence">'+es(guideLine(z.id))+'</span></span>','tm-ridx')):'<p>Try another name, place, or year.</p>')
+ }
+ function explainArticle(n,s,picks,associated){
+  const people=idsInStory(n),references=db.albumSources?.[n]||[];
+  const suggestions=(db.topics||[]).filter(t=>t.s.includes(n));
+  const related=db.cross?.[n]||[];
+  const lead='<p class="ft-lead">'+es(guideLine(n))+'</p>';
+  const who=people.length?'<div class="ft-roster"><span>On the tree</span>'+ls(people,i=>whoBtn(i))+'</div>':'';
+  const after='<section class="ft-after">'+(references.length?'<details><summary>Published records and sources ('+references.length+')</summary><ul>'+ls(references,([name,url])=>'<li><a target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="'+es(url)+'">'+es(name)+' ↗</a></li>')+'</ul></details>':'')+
+   (suggestions.length?'<div class="ft-qrel"><strong>Questions for the family</strong>'+ls(suggestions.slice(0,3),t=>action('gototopic:'+t.id,es(t.t),'tm-text'))+'</div>':'')+
+   (related.length?'<h3>Related stories</h3>'+ls(related,k=>action('read:'+k,'<b>'+es(S[k-1].title)+'</b><small>'+es(guideLine(k))+'</small>','ft-shelf')):'')+'</section>';
+  const intro='<div class="tm-label">'+es(s.when)+'</div><h2>'+es(s.title)+'</h2>'+lead;
+  const images='<div class="tm-shelf'+(s.pics.length===1?' tm-one':'')+'">'+picks+'</div><p class="tm-caption">'+es(s.caption)+'</p>';
+  const mapped=ls(associated,e=>action('located:'+e.id,es(loc(e.p)+' · '+(e.untimed?'undated':e.d))+' on the map'));
+  const text=ls(s.body,p=>'<p class="tm-sbody">'+es(p)+'</p>')+(n===80?db.ui[4]+ls(db.tale,x=>'<p class="tm-sbody">'+es(x)+'</p>')+'</details>':'');
+  return '<article class="tm-ch ft-story">'+intro+who+text+images+
+   '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+after+
+   '<div class="tm-wrap tm-ends">'+(n>1?action('turn:'+(n-1),'‹ '+sn(n-1)):'')+action('index','All stories')+(n<S.length?action('turn:'+(n+1),sn(n+1)+' ›'):'')+'</div></article>'
+ }
+ function captioned(k,n,letter){
+  const points=db.groupGuide?.[k]||[],photo='<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'">';
+  if(!points.length)return '<button type="button" class="tm-blow" data-do="bigger" aria-label="Enlarge or reduce picture">'+photo+'</button>';
+  const mark=(p,i,list)=>{
+   const [x,y,id]=p,label=id?db.rel[id].n:'Who is this?',doit=id?'gotoperson:'+id:'note:'+n+'-'+letter;
+   if(list)return action(doit,'<b>'+(i+1)+'</b> '+es(label),'ft-tag');
+   return '<button type="button" class="ft-badge" data-do="'+doit+'" aria-label="'+es((i+1)+'. '+label)+'" title="'+es(label)+'" style="left:'+(100*x)+'%;top:'+(100*y)+'%">'+(i+1)+'</button>'
+  };
+  return '<div class="ft-keyed"><div class="tm-blow"><div class="ft-target">'+photo+ls(points,(p,i)=>mark(p,i,false))+'</div></div>'+
+   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>Choose a number or name to see the person on the tree. No. 8 is still unknown.</small></div>'+
+   '<div class="ft-tags">'+ls(points,(p,i)=>mark(p,i,true))+'</div></div>'
  }
  function entryPic(k){return S.find(z=>z.pics.includes(k))}
  let shelfWord='',shelfAt=0;
@@ -405,7 +455,7 @@ function mountAlbum(root,db,images,inside) {
     seen.add(key);
     const letter=s.pics.length>1?String.fromCharCode(65+i):'';
     const sign=pad(s.id)+(letter?' '+letter:'');
-    const terms=norm([sign,sign.replace(/ /g,''),docTitle(key),s.title,s.when,s.caption,...s.body].join(' '));
+    const terms=norm([sign,sign.replace(/ /g,''),docTitle(key),s.title,s.when,s.caption,...s.body,...idsInStory(s.id).flatMap(i=>[db.rel[i].n,db.rel[i].search])].join(' '));
     photos.push({s,key,sign,terms})
    }
   }));
@@ -421,6 +471,9 @@ function mountAlbum(root,db,images,inside) {
  }
  const shareLink=(suffix,label)=>db.web&&db.web.share?action('share:'+suffix,label,'k-share'):'';
  function openEntry(request){
+  if(request==='tree'||/^p\d+$/.test(request)){const i=+request.slice(1);overview.openFull(db.rel[i]?i:1);return}
+  if(request==='questions'||/^q\d+$/.test(request)){overview.openQuestions(+request.slice(1)||'list');return}
+  if(request==='stories'||request==='photos'){book(request==='photos'?'gallery':'index','');return}
   const hit=/^(\d{1,3})([A-Z])?$/.exec(request);
   if(!hit||!S[Number(hit[1])-1])return;
   const item=S[Number(hit[1])-1],key=hit[2]&&item.pics[hit[2].charCodeAt(0)-65];
@@ -432,7 +485,8 @@ function mountAlbum(root,db,images,inside) {
    modal('The family map','<div class="k-movie"><video playsinline controls aria-label="The family map" id="tm-movie"></video><p id="tm-loading" role="status">Opening the film…</p></div>',ctx,back);
    db.web.film(get('movie'),get('loading'))
   }else if(doit==='index'){
-   modal('Stories and photographs',db.ui[4]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('credits','Sources')+'</div><label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label><div id="tm-chapters"></div></div>',ctx,back);
+   modal('Stories and photographs',db.ui[5]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('credits','Sources')+'</div><div class="ft-filters">'+sections()+'<label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label></div><div id="tm-chapters"></div></div>',ctx,back);
+   get('shelfpick').value=shelfGroup;get('shelfpick').onchange=e=>{shelfGroup=+e.target.value;feedList(stateBook)};
    get('seek').value=stateBook;get('seek').oninput=e=>{stateBook=e.target.value;feedList(stateBook)};feedList(stateBook)
   }else if(doit==='credits'){
    modal('Photographs and sources','<div class="tm-ch">'+ls(db.credit,([n,t])=>'<h3>'+es(n)+'</h3><p>'+es(t)+'</p>')+'</div>',ctx,back)
@@ -446,21 +500,19 @@ function mountAlbum(root,db,images,inside) {
    const n=Number(arg);s=S[n-1];
    if(!s)return;
    const associated=E.filter(e=>e.s.includes(n));
-   const picks=ls(s.pics,(k,i)=>'<figure>'+picture(k)+'<figcaption>'+(s.pics.length>1?String.fromCharCode(65+i)+' · ':'')+es(docTitle(k))+'</figcaption></figure>');
-   modal(sn(n),'<article class="tm-ch"><div class="tm-label">'+es(s.when)+'</div><h2>'+es(s.title)+'</h2><div class="tm-shelf'+(s.pics.length===1?' tm-one':'')+'">'+picks+'</div><p class="tm-caption">'+es(s.caption)+'</p>'+
-    ls(s.body,p=>'<p class="tm-sbody">'+es(p)+'</p>')+(n===80?db.ui[5]+ls(db.tale,x=>'<p class="tm-sbody">'+es(x)+'</p>')+'</details>':'')+
-    '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+ls(associated,e=>action('located:'+e.id,es(loc(e.p)+' · '+e.y)+' on the map'))+'</div>'+
-    '<div class="tm-wrap tm-ends">'+(n>1?action('turn:'+(n-1),'‹ '+sn(n-1)):'')+action('index','All stories')+(n<S.length?action('turn:'+(n+1),sn(n+1)+' ›'):'')+'</div></article>',ctx,back)
+   const picks=ls(s.pics,(k,i)=>'<figure>'+picture(k).replace('data-do="pic:'+k+'"','data-do="pic:'+k+'~'+n+'"')+'<figcaption>'+(s.pics.length>1?String.fromCharCode(65+i)+' · ':'')+es(docTitle(k))+(db.groupGuide?.[k]?action('pic:'+k+'~'+n,'Who’s who in this picture?','tm-text'):'')+'</figcaption></figure>');
+   modal(sn(n),explainArticle(n,s,picks,associated),ctx,back)
   }else if(doit==='pic'){
    const [k,num]=arg.split('~'),a=stack[stack.length-(back?2:1)];
    s=S[(Number(num)||(a?.[0]==='read'?Number(a[1]):a?.[0]==='idpics'?db.help[k]?.[0]:current?.s.find(id=>S[id-1].pics.includes(k))))-1]||entryPic(k);
    const n=s.id,i=s.pics.indexOf(k),lettr=s.pics.length>1?String.fromCharCode(65+i):'';
    const q=db.help[k];
-   modal(sn(n)+(lettr?' · Picture '+lettr:''),'<div class="tm-ch tm-photo"><button type="button" class="tm-blow" data-do="bigger" aria-label="Enlarge or reduce picture"><img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'"></button><div class="tm-wrap">'+(i? action('other:'+s.pics[i-1]+'~'+n,'‹ Previous'):'')+action('bigger','Change size')+(i<s.pics.length-1?action('other:'+s.pics[i+1]+'~'+n,'Next ›'):'')+'</div><h3>'+es(docTitle(k))+'</h3><p>'+es(q&&q[0]===n?q[3]:s.caption)+'</p><div class="tm-wrap">'+action('note:'+n+'-'+lettr,'Add a name or a memory','tm-deep')+action('read:'+n,'Read '+sn(n).toLowerCase())+shareLink(''+n+(lettr||'A'),'Copy picture link')+'</div></div>',ctx,back)
+   modal(sn(n)+(lettr?' · Picture '+lettr:''),'<div class="tm-ch tm-photo">'+captioned(k,n,lettr)+'<div class="tm-wrap">'+(i? action('other:'+s.pics[i-1]+'~'+n,'‹ Previous'):'')+action('bigger','Change size')+(i<s.pics.length-1?action('other:'+s.pics[i+1]+'~'+n,'Next ›'):'')+'</div><h3>'+es(docTitle(k))+'</h3><p>'+es(q&&q[0]===n?q[3]:s.caption)+'</p><div class="tm-wrap">'+action('note:'+n+'-'+lettr,'Add a name or a memory','tm-deep')+action('read:'+n,'Read '+sn(n).toLowerCase())+shareLink(''+n+(lettr||'A'),'Copy picture link')+'</div></div>',ctx,back)
   }else if(doit==='note'){
    const [num,letter='']=String(arg||'general').split('-');
    const s=S[Number(num)-1];
-   const prefix=s?db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+' · '+s.title:db.ui[7];
+   const subject=num.startsWith('p')?db.rel[+num.slice(1)]:null;
+   const prefix=subject?'Family tree · '+subject.n:s?db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+' · '+s.title:db.ui[7];
    modal(db.ui[8],'<div class="tm-ch"><h3>'+es(prefix)+db.ui[9]+
    '<label class="tm-seek">Your note<textarea rows="5" id="tm-note" placeholder="I remember …"></textarea></label><label class="tm-seek">Your name, if you’d like to add it<input id="tm-sender" type="text"></label>'+
    db.ui[10]+
@@ -515,10 +567,14 @@ function mountAlbum(root,db,images,inside) {
   else if(k==='clear'){clearAll();filter()}
   else if(k==='located'){dismiss();overview.resumeAt(+arg)}
   else if(priv){if(k==='pic')inside.picture(arg,el)}
+  else if(k==='gotoperson'){dismiss();overview.openFull(+arg)}
+  else if(k==='gototopic'){dismiss();overview.openQuestions(+arg)}
   else if(k==='close')dismiss();
   else if(k==='back'){stack.pop();const z=stack[stack.length-1];if(z)book(z[0],z[1],true);else dismiss()}
   else if(k==='shelfp'){shelfAt+=Number(arg)*18;fillShelf(galleryData());field.dialog.scrollTop=0;qs('.tm-close').focus({preventScroll:true})}
   else if(k==='share'&&db.web?.share){db.web.share(arg,el)}
+  else if(k==='shelf'){shelfGroup=+arg;stateBook='';get('seek').value='';get('shelfpick').value=shelfGroup;feedList('');field.dialog.scrollTop=0}
+  else if(k==='markers'){const hidden=qs('.ft-target').classList.toggle('ft-muted');el.textContent=hidden?'Show numbers':'Hide numbers';el.setAttribute('aria-pressed',String(!hidden))}
   else if(k==='bigger')qs('.tm-blow').classList.toggle('tm-max');
   else if(k==='copy')copyNote();
   else if(k==='text')downloadNote();
@@ -587,17 +643,17 @@ function mountAlbum(root,db,images,inside) {
   let wanted=new Set(),win=0,shown=true,wide=false,freeFrame=null,middle=null,treeModel=null,centreTree=true;
   const nodeMaps=new Map(),tiny=()=>window.innerWidth<=730,clip=(x,a,b)=>Math.max(a,Math.min(b,x));
   const otherGuide=priv?'':str('album','Stories')+str('pictures','Photos')+(db.web?str('film','Film','k-film','Watch the family film · 2 min 33 sec'):'')+str('feedback',db.ui[17],'k-contact',db.ui[18]);
-  const tabbar='<nav class="k-switch" aria-label="Family album">'+str('main','Map &amp; tree')+str('tour','Tour')+otherGuide+'</nav>';
+  const tabbar='<nav class="k-switch" aria-label="Family album">'+str('main','Map &amp; tree')+str('full','Full tree','ft-go')+(!priv?str('questions','Questions'):'')+str('tour','Tour')+otherGuide+'</nav>';
   const led=(txt,id,opts,descr)=>'<label class="k-dropdown"><span>'+txt+'</span><select id="ka-'+id+'" aria-label="'+descr+'">'+opts+'</select></label>';
   const detail='<div id="ka-detail"></div>';
   const mapzone='<section class="k-side"><div class="k-controls">'+led('Place','pin',ls(towns,k=>as(k,loc(k)+(byTown[k].length>1?' · '+byTown[k].length:''))),'Choose a place')+
     '<div class="k-mapviews">'+ls(Object.entries({all:'All',gb:'Britain',ldn:'London',world:'World'}),([k,v])=>str('map:'+k,v,'','Map · '+guide[k]))+'</div></div>'+
     '<div class="k-map" id="ka-map"><div id="ka-plot"></div><div class="k-toolbar">'+str('zoom:in','+','','Zoom map in')+str('zoom:out','−','','Zoom map out')+str('map:all','⌂','','Fit all places')+'</div></div></section>';
   const treezone='<section class="k-side k-names"><div class="k-controls">'+led('Person','name',as('','Family at this place')+ls(byname,n=>as(n.id,n.n+(byPerson(n.id).length?' · '+byPerson(n.id).length:''))),'Choose someone in the tree')+
-    '<div class="k-mapviews">'+str('wide','Whole tree','','See the whole family tree')+'</div></div>'+
+    '<div class="k-mapviews">'+str('wide','Show all','','Show everyone alongside the map')+'</div></div>'+
     '<div class="k-tree" id="ka-tree" tabindex="0" role="region" aria-label="Family tree. Select a person to see their places."><div id="ka-graph"></div></div></section>';
   const timeline='<div class="k-dates"><div class="k-period"><button type="button" data-kin="tick" id="ka-play" title="Play through the years" aria-label="Play through the years">▶</button><span id="ka-when"></span></div>'+
-    '<div class="k-axis" id="ka-axis"><div id="ka-bands"></div><input type="range" id="ka-range" min="1826" max="2026" step="1" aria-label="Move to the nearest family event"><div class="k-years">'+ls(Array.from({length:9},(_,v)=>v?1825+25*v:1826),(y,i)=>'<span style="left:'+((y-1826)/2)+'%">'+(i===8?'2026':y)+'</span>')+'</div></div>'+
+    '<div class="k-axis" id="ka-axis"><div id="ka-bands"></div><input type="range" id="ka-range" min="1799" max="2026" step="1" aria-label="Move to the nearest family event"><div class="k-years">'+ls([1799,1825,1850,1875,1900,1925,1950,1975,2000,2026],(y,i)=>'<span style="left:'+((y-1799)*100/227)+'%">'+y+'</span>')+'</div></div>'+
     '<div class="k-arrows">'+str('event:prev','‹','','Previous event by date')+str('event:next','›','','Next event by date')+'</div></div>';
   const content='<div class="k-view">'+timeline+'<div class="k-atlas">'+mapzone+treezone+'</div><div id="ka-tabs"></div>'+detail+'<div class="k-key"><span><b></b>Selected</span><span><b></b>Also linked</span><span><b></b>Other places</span><span class="k-lkey">Dotted line or TBC · family link or detail to check</span></div>'+
     '<div class="k-family-help"><p>Choose a dot for everyone connected with the place. Choose a name to see that person’s places. The dates beside each highlighted name belong to these entries. You can move through the years above.</p><p>When the dots would overlap, a fine line points to the place. The map marks a town, district, or wider area. A letter, photograph, or family recollection can connect someone to a place they never visited.</p></div></div>';
@@ -607,7 +663,7 @@ function mountAlbum(root,db,images,inside) {
   const emit=txt=>{field.reader.textContent=txt};
   function stop(){clearTimeout(runTimer);runTimer=null;playing=false;controls.play.textContent='▶';controls.play.setAttribute('aria-label','Play through the years');controls.play.title='Play through the years'}
   function showMode(flag,resetTour=false){
-   stop();pause();shown=flag;shell.classList.toggle('k-overview',flag);
+   stop();pause();shown=flag;setPane('');shell.classList.toggle('k-overview',flag);
    for(let n of ['tour','main'])qs('[data-kin="'+n+'"]').setAttribute('aria-pressed',String(flag===(n==='main')));
    if(flag){render();resizeMap()}
    else if(resetTour){clearAll('tour');filter();requestAnimationFrame(()=>draw())}
@@ -634,7 +690,7 @@ function mountAlbum(root,db,images,inside) {
   }
   function gotoYear(value){
    stop();const y=+value;
-   const near=E.filter(e=>e.y===y);let z=near.find(e=>bag.includes(e))||near[0]||E.find(e=>y>=e.span[0]&&y<=e.span[1]);
+   const near=E.filter(e=>!e.untimed&&e.y===y);let z=near.find(e=>bag.includes(e))||near[0]||E.find(e=>y>=e.span[0]&&y<=e.span[1]);
    if(!z)z=E.reduce((x,e)=>Math.abs(e.y-y)<Math.abs(x.y-y)?e:x);
    if(pick&&!bag.includes(z))pick=0;
    onEvent(z.id)
@@ -649,13 +705,13 @@ function mountAlbum(root,db,images,inside) {
   }
   function drawDates(){
    const s=controls.slider,now=bag.length&&sel;
-   const posx=v=>clip((v-1826)/2,0,100);
-   const lines=E.map(e=>'<i style="left:'+posx(e.y)+'%" title="'+es(loc(e.p)+' · '+age(e))+'"></i>').join('');
-   controls.dates.innerHTML=lines+ls(bag,e=>'<b class="'+(e===now?'k-on':'')+'" style="left:'+posx(e.span[0])+'%;width:calc('+Math.max(0,posx(e.span[1])-posx(e.span[0]))+'% + 5px)"></b>');
-   s.value=sel.y;s.setAttribute('aria-valuetext',now?age(sel)+' · '+loc(sel.p):'No dated place');
+   const posx=v=>clip((v-1799)*100/227,0,100);
+   const lines=E.filter(e=>!e.untimed).map(e=>'<i style="left:'+posx(e.y)+'%" title="'+es(loc(e.p)+' · '+age(e))+'"></i>').join('');
+   controls.dates.innerHTML=lines+ls(bag.filter(e=>!e.untimed),e=>'<b class="'+(e===now?'k-on':'')+'" style="left:'+posx(e.span[0])+'%;width:calc('+Math.max(0,posx(e.span[1])-posx(e.span[0]))+'% + 5px)"></b>');
+   s.value=sel.y;s.classList.toggle('unplaced',!!sel.untimed||!now);s.setAttribute('aria-valuetext',now?age(sel)+' · '+loc(sel.p):'No dated place');
    s.style.setProperty('--pc',posx(sel.y)+'%');
-   controls.when.textContent=now?(sel.span[1]===sel.span[0]?sel.y:(sel.approx?'c. ':'')+sel.span.join('–')):'—';
-   controls.when.classList.toggle('long',!!now&&sel.span[1]!==sel.span[0]);
+   controls.when.textContent=now&&sel.untimed?"Undated":now?(sel.span[1]===sel.span[0]?sel.y:(sel.approx?'c. ':'')+sel.span.join('–')):'—';
+   controls.when.classList.toggle('long',!!now&&(sel.untimed||sel.span[1]!==sel.span[0]));
    qs('[data-kin="event:prev"]').disabled=!!now&&sel.id===1;
    qs('[data-kin="event:next"]').disabled=!!now&&sel.id===E.length
   }
@@ -663,7 +719,7 @@ function mountAlbum(root,db,images,inside) {
   function inScope(k){return zone==='all'||zone==='world'||(zone==='eu'&&marea(k)!=='world')||zone===marea(k)||(zone==='gb'&&marea(k)==='ldn')}
   const frameFit={
    gb:[-1.77,52.39,6.05,3.75,.627],ldn:[-.213,51.484,.651,.318,.635],
-   world:[-51.5,13.3,153,103,.884],eu:[9.65,50.12,27.2,13.6,.64]};
+   world:[14,10,315,132,.86],eu:[9.65,50.12,27.2,13.6,.64]};
   function paintMap(){
    let W=controls.map.clientWidth||620,H=controls.map.clientHeight||360;
    const all=zone==='all',little=W<475;
@@ -759,7 +815,8 @@ function mountAlbum(root,db,images,inside) {
    controls.map.classList.toggle('k-all',all);
    shell.querySelectorAll('.k-mapviews [data-kin^="map:"]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.kin==='map:'+zone)))
   }
-  const adj=id=>[...rm[id].pa,...rm[id].mates,...rm[id].ch];
+  const extraKin=id=>(db.extraTies||[]).filter(e=>e[0]===id||e[1]===id).map(e=>e[0]===id?[e[1],e[2]]:[e[0],e[3]]);
+  const adj=id=>[...rm[id].pa,...rm[id].mates,...rm[id].ch,...extraKin(id).map(x=>x[0])];
   function pathTo(n,goal){
    const seen=new Set([n]),todo=[[n]];
    for(let way of todo){
@@ -863,12 +920,13 @@ function mountAlbum(root,db,images,inside) {
    const nodes=ls([...keep],i=>{
     const n=rm[i],on=primary.has(i),also=linked.has(i),rows=track(i);
     const {x,y}=points[i],year=rows.length?per(rows.map(e=>e.y)):[];
-    const fmt=d=>d.span[1]===d.span[0]?d.y:d.span[0]+'–'+String(d.span[1]).slice(-2);
+    const fmt=d=>d.untimed?'Undated':d.span[1]===d.span[0]?d.y:d.span[0]+'–'+String(d.span[1]).slice(-2);
     let when=n.b||'';
     if(rows.length){
      const first=rows[0].span[0],last=rows.at(-1).span[1];
      when=rows.length===1?String(fmt(rows[0])):year.length===1?String(year[0]):year.length===2?year.join(' · '):year[0]+' … '+year.at(-1);
      if(rows.includes(sel)&&rows.length>2)when=fmt(sel)+' · '+(rows.length-1)+' more';
+     if(rows.some(e=>e.untimed)&&rows.length>1)when=(rows.includes(sel)?fmt(sel):fmt(rows[0]))+' · '+(rows.length-1)+' more';
      if(pick===i&&!rows.includes(sel))when=''
     }
     const cond=on&&bag.length&&n.id!==pick&&sel.q;
@@ -888,8 +946,8 @@ function mountAlbum(root,db,images,inside) {
     const pt=points[pick||sel.w[0]];
     holder.scrollLeft=Math.max(0,pt.x-w/2);holder.scrollTop=Math.max(0,pt.y+nh/2-h/2)
    }
-   const toggle=qs('[data-kin="wide"]');toggle.textContent=wide?'Close tree':'Whole tree';
-   toggle.setAttribute('aria-label',wide?'Return to close family':'See the whole family tree');
+   const toggle=qs('[data-kin="wide"]');toggle.textContent=wide?'Close family':'Show all';
+   toggle.setAttribute('aria-label',wide?'Return to close family':'Show everyone alongside the map');
    toggle.setAttribute('aria-pressed',String(wide));
    const row=qs('.k-tree-tools');
    if(row)row.remove();
@@ -947,11 +1005,11 @@ function mountAlbum(root,db,images,inside) {
    controls.detail.innerHTML=record;
   }
   function render(){
-   if(!shown)return;
+   if(!shown||pane)return;
    controls.pin.value=bag.length?sel.p:'';controls.name.value=pick?String(pick):'';
    drawDates();paintMap();paintTree();drawInfo()
   }
-  function resizeMap(){cancelAnimationFrame(win);win=requestAnimationFrame(()=>{if(shown&&shell.isConnected){paintMap();paintTree()}})}
+  function resizeMap(){cancelAnimationFrame(win);win=requestAnimationFrame(()=>{if(shown&&!pane&&shell.isConnected){paintMap();paintTree()}})}
   function resumeAt(n){showMode(true);showPlace(item(+n).p,+n);nav.scrollIntoView({block:'start'})}
   function zoom(factor){
    stop();if(zone==='all'){zone=P[sel.p].zone;freeFrame=null;paintMap();return}
@@ -979,7 +1037,15 @@ function mountAlbum(root,db,images,inside) {
    }
    const [what,arg]=el.dataset.kin.split(':');if(what!=='tick')stop();
    if(what==='map'){zone=arg;freeFrame=null;paintMap()}
-   if(what==='main')showMode(true);
+   if(what==='main'||what==='mapfrom'){
+    let prior=pane==='full'?spot:0;showMode(true);if(prior&&byPerson(prior).length)showPerson(prior);nav.scrollIntoView({block:'start'})
+   }
+   if(what==='full')openFull();
+   if(what==='member')openFull(+arg);
+   if(what==='ft')fullAction(arg);
+   if(what==='ftplace')resumeAt(+arg);
+   if(what==='questions')openQuestions();
+   if(what==='qa')qAction(arg);
    if(what==='tour'){if(!shown&&timer){pause();return}showMode(false,true);run()}
    if(what==='home'){centreTree=true;paintTree()}
    if(what==='wide'){wide=!wide;centreTree=true;paintTree()}
@@ -992,12 +1058,12 @@ function mountAlbum(root,db,images,inside) {
    if(what==='cross')onEvent(bag[(bag.indexOf(sel)+(arg==='back'?-1:1)+bag.length)%bag.length].id);
    if(what==='reset')resumeAt(db.start);
    if(what==='album'||what==='pictures'||what==='feedback'||what==='correct'){
-    pause();book(what==='album'?'index':what==='pictures'?'idpics':'note',arg||'general')
+    pause();book(what==='album'?'index':what==='pictures'?'gallery':'note',arg||'general')
    }
    if(what==='film'&&db.web){pause();book('film','')}
   }
   function press(ev){
-   if(!shown||ev.target.closest('input,textarea,select,dialog,a,button'))return;
+   if(!shown||pane||ev.target.closest('input,textarea,select,dialog,a,button'))return;
    const key=ev.key;
    if((key==='Enter'||key===' ')&&leaf(ev)){ev.preventDefault();operate(ev);return}
    if(key==='ArrowLeft'||key==='ArrowRight'){ev.preventDefault();onEvent(clip(sel.id+(key==='ArrowLeft'?-1:1),1,E.length))}
@@ -1005,6 +1071,392 @@ function mountAlbum(root,db,images,inside) {
   controls.slider.oninput=ev=>gotoYear(ev.target.value);
   controls.pin.onchange=ev=>showPlace(ev.target.value);
   controls.name.onchange=ev=>ev.target.value?showPerson(ev.target.value):showPlace(sel.p,sel.id);
+  let spot=0,pane='',lastTree=0,pathOther=0,goBack=[],viewbox=null,drawNav=null;
+  const titleBook=n=>(priv?inside.stories:S)[n-1].title;
+  const getFt=k=>qs('#ft-'+k);
+  const keyBtn=(id,txt='',cl='')=>str('member:'+id,es(txt||rm[id].n),cl);
+  const selectNames=(title='',omit=0)=>as('',title)+ls(byname.filter(d=>d.id!==omit),d=>as(d.id,d.n+(d.b?' · '+d.b:'')));
+  const related=s=>[...new Set(s.pa.flatMap(a=>rm[a].ch))].filter(i=>i!==s.id);
+  const social=(u,v)=>extraKin(u).find(t=>t[0]===v)?.[1]||'';
+  const linkKind=(id,i)=>{
+   const a=rm[id],b=rm[i],sp=F.find(f=>f.p.includes(id)&&f.p.includes(i)&&i!==id);
+   if(social(id,i))return social(id,i);
+   if(a.pa.includes(i))return (b.sex==='F'?'Mother':b.sex==='M'?'Father':'Parent')+(a.ties.includes(i)?' (TBC)':'');
+   if(a.ch.includes(i))return (b.sex==='F'?'Daughter':b.sex==='M'?'Son':'Child')+(b.ties.includes(id)?' (TBC)':'');
+   if(sp)return (sp.status==='Parents'?'Co-parent':sp.id===1||sp.status.includes('marriage')||sp.status.includes('Married')||sp.year?(b.sex==='F'?'Wife':'Husband'):'Partner')+(sp.year?' · '+sp.year:'')+(sp.q?' (TBC)':'');
+   return b.sex==='F'?'Sister':b.sex==='M'?'Brother':'Sibling'
+  };
+  function setPane(mode){
+   pane=mode;shell.classList.toggle('k-special',!!mode);
+   for(const btn of nav.querySelectorAll('[data-kin]')){
+    if(['main','tour','full','questions'].includes(btn.dataset.kin))btn.setAttribute('aria-pressed',String(btn.dataset.kin===(mode||(shown?'main':'tour'))))
+   }
+   if(getFt('whole'))getFt('whole').hidden=mode!=='full';
+   if(getFt('questions'))getFt('questions').hidden=mode!=='questions';
+   if(mode){stop();pause();nav.scrollIntoView({block:'start'})}
+  }
+  const nodeWidth=176,nodeHeight=86,stepY=206;
+  const coord=id=>({x:rm[id].tx,y:60+rm[id].l*stepY});
+  const naturalW=Math.max(...people.map(r=>r.tx))+150,naturalH=120+nodeHeight+stepY*Math.max(...people.map(r=>r.l));
+  function inkTree(){
+   const tag=(line,pat,cls='')=>'<path class="ft-wire '+(pat?'ft-loose ':'')+cls+'" d="'+line+'"/>';
+   const dot=(x,y,cl='')=>'<circle cx="'+x+'" cy="'+y+'" r="4.1" class="ft-centre '+cl+'"/>';
+   const traces=ls(F,f=>{
+    const m=f.p.map(coord).sort((a,b)=>a.x-b.x),kids=f.c.map(coord).sort((a,b)=>a.x-b.x);
+    const y=m[0].y,ys=y+nodeHeight,yp=y+nodeHeight/2;
+    let x=m[0].x,sy=ys,line='';
+    if(m.length===2){
+     const [a,b]=m,rc=a.x+nodeWidth/2,lc=b.x-nodeWidth/2;
+     x=(a.x+b.x)/2;
+     if(b.x-a.x<269){
+      line=tag('M'+rc+' '+yp+'H'+lc,f.q,'ft-bond')+dot(x,yp);
+      sy=yp;
+     }else{
+      const rank=rm[f.p[0]].mates.length>1?rm[f.p[0]].mates.indexOf(f.p[1]):rm[f.p[1]].mates.indexOf(f.p[0]);
+      let yp2=ys+12+Math.max(1,rank)*13;
+      line=tag('M'+(a.x+30+rank*8)+' '+ys+'V'+yp2+'H'+b.x+'V'+ys,f.q,'ft-bond')+dot(x,yp2);
+      sy=yp2
+     }
+    }
+    if(kids.length){
+     const ty=y+stepY-32,mt=ys+57+f.lane*8;
+     const at=f.toX;
+     line+=tag('M'+x+' '+sy+'V'+mt+'H'+at+'V'+ty,false)+tag('M'+kids[0].x+' '+ty+'H'+kids.at(-1).x,false);
+     for(let i of f.c){let b=coord(i);line+=tag('M'+b.x+' '+ty+'V'+b.y,f.weak.includes(i))}
+    }
+    return '<g data-fil="'+f.id+'">'+line+'</g>'
+   });
+   const other=ls(db.extraTies,([id,j,rel])=>{
+    if(rm[id].l===rm[j].l&&rm[id].origin&&rm[id].origin===rm[j].origin)return '';
+    const a=coord(id),b=coord(j);
+    if(rm[id].l===rm[j].l){
+     const y=a.y+nodeHeight,base=y+(rm[id].mates.length?36:19);
+     return '<g class="ft-social" data-pair="'+id+'-'+j+'">'+tag('M'+a.x+' '+y+'V'+base+'H'+b.x+'V'+y,false)+'</g>'
+    }
+    const X=a.x+(rel==='Aunt'?25:43),yy=b.y+nodeHeight+(rel==='Aunt'?15:29);
+    return '<g class="ft-social" data-pair="'+id+'-'+j+'">'+tag('M'+X+' '+a.y+'V'+yy+'H'+(b.x-32)+'V'+(b.y+nodeHeight),false)+'</g>'
+   });
+   const nodes=ls(people.slice().sort((a,b)=>a.l-b.l||a.tx-b.tx),d=>{
+    const {x,y}=coord(d.id),status=d.pending?'TBC':d.id===177||d.id===201?'Died':d.id===203?'Kuma':'';
+    let subtitle=[d.b,status].filter(Boolean).join(' · ');
+    return '<button type="button" class="ft-node" data-kin="member:'+d.id+'" data-pid="'+d.id+'" style="left:'+(x-nodeWidth/2)+'px;top:'+y+'px;width:'+nodeWidth+'px;height:'+nodeHeight+'px" aria-pressed="false" title="'+es(d.full+(subtitle?' · '+subtitle:''))+'"><b>'+es(d.n)+'</b>'+(subtitle?'<small>'+es(subtitle)+'</small>':'')+'</button>'
+   });
+   return '<svg width="'+naturalW+'" height="'+naturalH+'" viewBox="0 0 '+naturalW+' '+naturalH+'" aria-hidden="true">'+other+traces+'</svg>'+nodes
+  }
+  function treeMount(){
+   const names=ls(byname,n=>as(n.id,n.n+(n.b?' · '+n.b:'')));
+   const full='<section class="ft-page" id="ft-whole" aria-label="Full family tree" hidden>'+
+    '<div class="ft-tabs"><div class="ft-find"><input type="search" id="ft-query" placeholder="Find a name or nickname" aria-label="Find a name or nickname" autocomplete="off" aria-controls="ft-picklist" aria-expanded="false"><div id="ft-picklist" hidden></div></div>'+
+    '<select id="ft-name" aria-label="Go to a person">'+names+'</select>'+
+    '<div class="ft-zooms">'+str('ft:back','‹','ft-back','Previous person')+str('ft:out','−','','Zoom tree out')+'<span id="ft-z"></span>'+str('ft:in','+','','Zoom tree in')+str('ft:fit','Fit all')+str('ft:centre','Centre')+str('ft:collapse','Tree only')+'</div></div>'+
+    '<div id="ft-stage">'+
+     '<div class="ft-left"><div id="ft-desk" tabindex="0" role="region" aria-label="All '+people.length+' people. Drag the chart or use the arrow keys. Select a name to read about the person."><div id="ft-paper">'+inkTree()+'</div></div>'+
+     '<div class="ft-caption"><div class="ft-mini" id="ft-mini" title="Jump to part of the tree"><svg viewBox="0 0 '+naturalW+' '+naturalH+'" preserveAspectRatio="none" aria-hidden="true">'+ls(people,r=>'<rect x="'+(r.tx-90)+'" y="'+coord(r.id).y+'" width="179" height="95" rx="15" fill="#75a497"/>')+'<rect id="ft-focusmark" width="180" height="102" fill="#b14921"/><rect id="ft-pos" stroke="#18493f" stroke-width="38" fill="#c38932" fill-opacity=".14"/></svg></div><span><b>'+people.length+' people</b> · '+(1+Math.max(...people.map(r=>r.l)))+' generations<br>Drag to move. Select any name.</span><span class="ft-key"><i></i> To check <i></i> Other ties</span></div></div>'+
+     '<aside id="ft-info" aria-label="About the person"></aside></div>'+
+     '<div class="ft-summary"><p>Partners are joined side by side. Lines down lead to children. Broken lines or ‘TBC’ mark details to check. A blue dotted line shows a family role, such as an aunt whose side we haven’t established. The order across the page isn’t birth order.</p>'+
+     '<div class="tm-wrap">'+shareLink('tree','Copy tree link')+str('mapfrom','Return to map')+'</div></div></section>';
+   nav.insertAdjacentHTML('afterend',full);
+   const desk=getFt('desk'),paper=getFt('paper'),find=getFt('query'),list=getFt('picklist');
+   const paneW=()=>desk.clientWidth||644,paneH=()=>desk.clientHeight||420;
+   const zoomFit=()=>Math.min(paneW()/naturalW,paneH()/naturalH,1);
+   const visibleZoom=()=>paneW()<450?.79:paneW()<700?.86:.98;
+   let x=0,y=0,z=visibleZoom(),fit=false;
+   viewbox=(cmd,i,extra)=>{
+    if(cmd==='fit'){fit=true;z=zoomFit();x=0;y=0}
+    if(cmd==='centre'||cmd==='follow'){
+     let t=coord(i);fit=false;
+     if(cmd==='centre'||z<.62)z=visibleZoom();
+     x=paneW()/2-z*t.x;y=paneH()*.52-z*(t.y+nodeHeight/2)
+    }
+    if(cmd==='resize'&&fit){z=zoomFit();x=0;y=0}
+    if(cmd==='pan'){x+=i;y+=extra;fit=false}
+    if(cmd==='mini'){fit=false;z=Math.max(z,visibleZoom());x=paneW()/2-i*z;y=paneH()/2-extra*z}
+    if(cmd==='zoom'){
+     fit=false;
+     const [sx,sy]=extra||[paneW()/2,paneH()/2],next=clip(i*z,zoomFit(),2.4);
+     x=sx-(sx-x)*next/z;y=sy-(sy-y)*next/z;z=next
+    }
+    x=z*naturalW<=paneW()?(paneW()-z*naturalW)/2:clip(x,paneW()-z*naturalW,0);
+    y=z*naturalH<=paneH()?(paneH()-z*naturalH)/2:clip(y,paneH()-z*naturalH,0);
+    paper.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+    paper.classList.toggle('ft-distant',z<.39);paper.classList.toggle('ft-smaller',z<.64);
+    getFt('z').textContent=Math.round(z*100)+'%';
+    const pos=getFt('pos'),dot=getFt('focusmark');
+    for(const [key,val] of Object.entries({x:Math.max(0,-x/z),y:Math.max(0,-y/z),width:Math.min(naturalW,paneW()/z),height:Math.min(naturalH,paneH()/z)}))pos.setAttribute(key,val);
+    if(spot){dot.setAttribute('x',coord(spot).x-90);dot.setAttribute('y',coord(spot).y)}
+   };
+   paper.style.width=naturalW+'px';paper.style.height=naturalH+'px';
+   getFt('name').onchange=ev=>treeSelect(+ev.target.value);
+   const reveal=show=>{list.hidden=!show;find.setAttribute('aria-expanded',String(show))};
+   function suggest(){
+    const terms=norm(find.value).split(' ').filter(Boolean);
+    const rank=d=>norm(d.n)===norm(find.value)?0:norm(d.n).split(' ').includes(terms[0])?1:norm(d.n).startsWith(terms[0])?2:3;
+    const result=byname.filter(d=>terms.every(w=>norm([d.n,d.full,d.search].join(' ')).split(' ').some(k=>k.startsWith(w)))).sort((a,b)=>rank(a)-rank(b));
+    list.innerHTML=ls(result,d=>str('member:'+d.id,'<strong>'+es(d.n)+'</strong><span>'+es(d.about.split('. ')[0])+'</span>'))||'<p>No match. Try a first name.</p>';
+    list.scrollTop=0;reveal(true)
+   }
+   find.oninput=suggest;find.onfocus=suggest;
+   find.onkeydown=e=>{if(e.key==='Escape'){reveal(false)}if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();const a=list.querySelector('button');if(a){if(e.key==='Enter')a.click();else a.focus()}}};
+   list.onkeydown=e=>{if(e.key==='Escape'){find.focus();reveal(false)}if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();(e.key==='ArrowUp'?e.target.previousElementSibling||find:e.target.nextElementSibling||e.target).focus()}};
+   root.addEventListener('pointerdown',ev=>{if(!ev.target.closest('.ft-find'))reveal(false)});
+   getFt('mini').onclick=e=>{let b=e.currentTarget.getBoundingClientRect();viewbox('mini',(e.clientX-b.left)*naturalW/b.width,(e.clientY-b.top)*naturalH/b.height)};
+   let drag=null,skip=false,touches=new Map(),pair=0;
+   function dist(){let [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
+   desk.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});skip=false;
+    if(touches.size===2){pair=dist();skip=true;drag=null;return}
+    drag={sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,key:e.pointerId}
+   });
+   desk.addEventListener('pointermove',e=>{
+    if(!touches.has(e.pointerId))return;
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(touches.size===2){
+     let [a,b]=[...touches.values()],d=dist(),rect=desk.getBoundingClientRect();
+     if(pair>1)viewbox('zoom',d/pair,[(a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top]);pair=d;return
+    }
+    if(!drag||e.pointerId!==drag.key)return;
+    if(!skip&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;
+    skip=true;desk.classList.add('ft-panning');
+    if(!desk.hasPointerCapture(e.pointerId))desk.setPointerCapture(e.pointerId);
+    viewbox('pan',e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY
+   });
+   const finish=e=>{touches.delete(e.pointerId);if(drag?.key===e.pointerId)drag=null;desk.classList.remove('ft-panning')};
+   desk.onpointerup=desk.onpointercancel=desk.onlostpointercapture=finish;
+   desk.onpointerleave=e=>{if(!desk.hasPointerCapture(e.pointerId))finish(e)};
+   desk.addEventListener('click',e=>{if(skip&&e.detail){e.stopPropagation();skip=false}},true);
+   desk.addEventListener('wheel',e=>{
+    if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&Math.abs(e.deltaX)<2)return;
+    e.preventDefault();
+    if(e.ctrlKey||e.metaKey){let b=desk.getBoundingClientRect();viewbox('zoom',Math.exp(-e.deltaY*.005),[e.clientX-b.left,e.clientY-b.top])}
+    else viewbox('pan',e.shiftKey?-e.deltaY:-e.deltaX,e.shiftKey?0:-e.deltaY)
+   },{passive:false});
+   desk.onkeydown=e=>{
+    const d={ArrowRight:[-120,0],ArrowLeft:[120,0],ArrowDown:[0,-116],ArrowUp:[0,116]};
+    if(d[e.key]){e.preventDefault();viewbox('pan',...d[e.key])}
+    if(['+','=','-','0','Home'].includes(e.key)){e.preventDefault();if(e.key==='Home')viewbox('centre',spot);else if(e.key==='0')viewbox('fit');else viewbox('zoom',e.key==='-'?.82:1.2)}
+   };
+   desk.addEventListener('focusin',e=>{
+    let tile=e.target.closest('[data-pid]');if(tile&&tile.matches(':focus-visible')){desk.scrollLeft=0;desk.scrollTop=0;viewbox('follow',+tile.dataset.pid)}
+   });
+   if(typeof ResizeObserver==='function'){drawNav=new ResizeObserver(()=>{if(pane==='full')viewbox('resize')});drawNav.observe(desk)}
+  }
+  function openFull(i){
+   if(!getFt('whole'))treeMount();
+   if(pane!=='full')setPane('full');
+   treeSelect(+i||pick||lastTree||1)
+  }
+  function treeSelect(i,back=false,stay=false){
+   const r=rm[i];if(!r)return;
+   if(!back&&spot&&spot!==i)goBack.push(spot);
+   if(goBack.length>80)goBack.shift();
+   spot=lastTree=i;
+   if(pathOther===spot)pathOther=0;
+   const route=pathOther?pathTo(spot,new Set([pathOther])):[i];
+   const seen=new Set(route),ties=new Set([...adj(i),...related(r)]);
+   getFt('query').value='';getFt('picklist').hidden=true;
+   getFt('query').setAttribute('aria-expanded','false');getFt('name').value=i;
+   qs('.ft-back').disabled=!goBack.length;
+   for(let e of getFt('paper').querySelectorAll('[data-pid]')){
+    let id=Number(e.dataset.pid);
+    e.setAttribute('aria-pressed',String(id===i));
+    e.classList.toggle('ft-rel',ties.has(id));e.classList.toggle('ft-track',seen.has(id)&&id!==i)
+   }
+   for(let group of F){
+    const node=qs('[data-fil="'+group.id+'"]'),members=group.p.concat(group.c);
+    const near=members.includes(i),on=pathOther&&members.filter(x=>seen.has(x)).length>1;
+    node.classList.toggle('ft-track',!!on);
+    node.classList.toggle('ft-near',near)
+   }
+   for(let e of getFt('paper').querySelectorAll('[data-pair]')){
+    const pair=e.dataset.pair.split('-').map(Number);
+    e.classList.toggle('ft-near',pair.includes(i));
+    e.classList.toggle('ft-track',pair.every(x=>seen.has(x)))
+   }
+   let links=arr=>ls(arr,k=>keyBtn(k,'','ft-kin')+'<span>'+es(linkKind(i,k))+'</span>');
+   let relatives=[...new Set([...r.pa,...r.mates,...related(r),...r.ch,...extraKin(i).map(t=>t[0])])];
+   let stops=byPerson(i),all=r.books;
+   const path=pathOther?(route.length>1?'<ol class="ft-chain">'+ls(route,(k,n)=>'<li>'+(n?'<small>'+es(linkKind(route[n-1],k))+'</small>':'')+keyBtn(k)+'</li>')+'</ol>':'<p>There’s a gap between these two parts of the tree.</p>'):'';
+   const compare='<div class="ft-compare"><label for="ft-trace">How is '+es(r.n)+' connected to…</label><select id="ft-trace">'+selectNames('Choose someone',i)+'</select>'+path+'</div>';
+   const photos=r.photo||r.pictures[0]||'';
+   const icon=photos?'<div class="ft-portrait">'+picture(photos)+'</div>':'';
+   const topics=(db.topics||[]).filter(t=>t.p.includes(i));
+   const calls=priv?'':'<div class="tm-wrap">'+action('note:p'+i,'Add a memory or correction','tm-deep')+shareLink('p'+i,'Copy link')+'</div>';
+   const details=(heading,items,fn,limit)=>items.length?'<h4>'+heading+'</h4>'+ls(items.slice(0,limit),fn)+(items.length>limit?'<details><summary>Show '+(items.length-limit)+' more</summary>'+ls(items.slice(limit),fn)+'</details>':''):'';
+   const aside=getFt('info');
+   let old=aside.scrollTop;
+   aside.innerHTML='<div class="ft-intro">'+icon+'<h2>'+es(r.n)+'</h2>'+
+    (r.full!==r.n&&r.full!=='?'?'<div class="ft-full">'+es(r.full)+'</div>':'')+
+    (r.b?'<span class="ft-year">'+es(r.b)+'</span>':'')+'<p>'+es(r.about)+'</p></div>'+
+    (r.source?'<div class="ft-proof">Source · '+es(r.source)+'</div>':'')+
+    (relatives.length?'<div class="ft-family">'+links(relatives)+'</div>':'')+
+    (r.q?'<p class="ft-proof">TBC marks a connection still to check.</p>':'')+
+    compare+
+    details('Stories',all,n=>'<div class="ft-more">'+stbtn(n,titleBook(n))+'</div>',4)+
+    details('Places',stops,e=>str('ftplace:'+e.id,'<b>'+es(loc(e.p))+'</b> · '+es(age(e))+'<small>'+es(e.h)+'</small>','ft-stop'),3)+
+    (priv?'':details('Questions for the family',topics,t=>str('qa:'+t.id,es(t.t),'tm-text'),3))+calls;
+   getFt('trace').value=pathOther||'';
+   getFt('trace').onchange=e=>{pathOther=+e.target.value;treeSelect(i,true,true);getFt('trace').focus({preventScroll:true})};
+   aside.scrollTop=stay?old:0;
+   if(!stay){
+    getFt('desk').scrollLeft=0;getFt('desk').scrollTop=0;
+    viewbox('follow',i);
+    if(getFt('whole').getBoundingClientRect().top< -64)nav.scrollIntoView({block:'start'})
+   }
+   emit(r.n+'. '+r.about)
+  }
+  function fullAction(arg){
+   if(arg==='collapse'){
+    const only=getFt('stage').classList.toggle('ft-only');
+    qs('[data-kin="ft:collapse"]').textContent=only?'Show details':'Tree only';
+    viewbox('follow',spot)
+   }else if(arg==='back'){
+    if(goBack.length)treeSelect(goBack.pop(),true)
+   }else if(arg==='fit'||arg==='centre')viewbox(arg,spot);
+   else viewbox('zoom',arg==='in'?1.24:1/1.24)
+  }
+
+  let qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSent='',whoAnswers='';
+  const qAnswers=new Map();
+  const qTaken=()=>Array.from(qAnswers).filter(([,v])=>v.trim()).sort((e,r)=>e[0]-r[0]);
+  const qNumber=(t,i)=>10*(t.id-1)+i+1;
+  const qPrint=n=>'Q'+String(n).padStart(3,'0');
+  function qSummary(all=false){
+   let last=0;
+   let rows=all?db.topics.flatMap(t=>t.qs.map((q,i)=>[qNumber(t,i),''])):qTaken();
+   const arr=[all?'Questions for the family':'Notes for the family tree'];
+   if(!all&&whoAnswers.trim())arr.push('From '+whoAnswers.trim());
+   if(!all&&qOnly)arr.push(db.ui[19]);
+   for(const [n,ans]of rows){
+    let t=db.topics[Math.floor((n-1)/10)];
+    if(last!==t.id){arr.push(t.t);last=t.id}
+    arr.push(qPrint(n)+'  '+t.qs[(n-1)%10]+(all?'\n\n':('\n'+ans.trim())))
+   }
+   return arr.join('\n\n')
+  }
+  function qSave(all=false){
+   const a=document.createElement('a');
+   let link=URL.createObjectURL(new Blob(['\ufeff',qSummary(all)],{type:'text/plain;charset=utf-8'}));
+   a.download=all?'Questions for the family.txt':'My family notes.txt';a.href=link;root.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(link),15000);
+   if(!all){qSent=qSummary();getFt('status').textContent='Check your Downloads folder for ‘My family notes.txt’. You can send the file with an email or a message.'}
+  }
+  function qSide(){
+   let words=norm(qFilter).split(' ').filter(Boolean);
+   let matches=db.topics.filter(t=>words.every(w=>norm([t.t,...t.qs,...t.p.map(n=>rm[n].n),...t.p.map(n=>rm[n].search),...t.qs.map((z,i)=>qPrint(qNumber(t,i)))].join(' ')).includes(w)));
+   getFt('topiclist').innerHTML=ls(matches,t=>str('qa:'+t.id,'<small>'+pad(t.id)+'</small><span>'+es(t.t)+'</span><b id="ft-ans'+t.id+'"></b>',t.id===qPick&&!qReview&&!qBrowse?'ft-current':''))||'<p>Try a different word.</p>';
+   qUpdate()
+  }
+  function qUpdate(){
+   const answers=qTaken();
+   for(let e of getFt('questions').querySelectorAll('[data-kin="qa:review"]')){
+    e.textContent='My answers ('+answers.length+')';e.disabled=!answers.length
+   }
+   db.topics.forEach(t=>{
+    let n=answers.filter(([k])=>1+Math.floor((k-1)/10)===t.id).length;
+    let b=getFt('ans'+t.id);if(b)b.textContent=n?''+n:''
+   });
+   let msg=qSummary(),email=getFt('mail'),big=getFt('bigmail');
+   if(getFt('result'))getFt('result').value=msg;
+   if(email){
+    const href='mailto:'+db.web.reply+'?subject='+encodeURIComponent('Family tree · '+(whoAnswers.trim()||'Answers'))+'&body='+encodeURIComponent(msg);
+    let tooBig=href.length>1800;
+    email.href=tooBig?'mailto:'+db.web.reply+'?subject=Family%20tree%20notes':href;
+    email.textContent=tooBig?db.ui[20]:db.ui[21];big.hidden=!tooBig
+   }
+  }
+  function qEditor(t,plain=false){
+   const arr=t.qs.map((q,i)=>{
+    const n=qNumber(t,i),id='answer'+n;
+    return '<div class="qa-q"><label for="ft-'+id+'"><small>'+qPrint(n)+'</small>'+es(q)+'</label><textarea rows="2" id="ft-'+id+'" data-answer="'+n+'" placeholder="Your answer, if you know…">'+es(qAnswers.get(n)||'')+'</textarea></div>'
+   });
+   if(plain)return '<section class="qa-block" id="ft-block'+t.id+'"><div class="qa-line"><h2>'+es(t.t)+'</h2>'+str('qa:'+t.id,'Open this set')+'</div>'+arr.join('')+'</section>';
+   return '<h2>'+es(t.t)+'</h2><div class="qa-help">If someone told you the story, it helps to know who. '+shareLink('q'+t.id,'Copy link to these questions')+'</div>'+
+    '<details class="qa-more"><summary>People, stories, and pictures</summary><div class="tm-wrap">'+ls(t.p,i=>keyBtn(i))+'</div>'+ls(t.s,n=>'<div>'+stbtn(n,titleBook(n))+'</div>')+'</details>'+
+    arr.join('')+'<div class="tm-wrap">'+(t.id>1?str('qa:'+(t.id-1),'‹ Previous set'):'')+str('qa:review','My answers','tm-deep')+(t.id<db.topics.length?str('qa:'+(t.id+1),'Next set ›'):'')+'</div>'
+  }
+  function qListed(){
+   return '<div class="qa-indexhead"><span id="ft-visible"></span>'+str('qa:review','My answers','tm-deep')+'</div>'+ls(db.topics,t=>qEditor(t,true))+'<div class="tm-wrap">'+str('qa:review','My answers','tm-deep')+'</div>'
+  }
+  function qMatch(){
+   let count=0,words=norm(qFilter).split(' ').filter(Boolean);
+   for(const t of db.topics){
+    const block=getFt('block'+t.id);let active=false;
+    const keys=[t.t,...t.p.map(i=>rm[i].n),...t.p.map(i=>rm[i].search)].join(' ');
+    t.qs.forEach((q,i)=>{
+     const n=qNumber(t,i),part=getFt('answer'+n).parentElement;
+     const wanted=words.every(w=>norm([keys,qPrint(n),q].join(' ')).includes(w));
+     part.hidden=!wanted;if(wanted){active=true;count++}
+    });
+    block.hidden=!active
+   }
+   getFt('visible').textContent=count===1?'1 question':count+' questions'
+  }
+  function qCheck(){
+   const prev=qTaken().map(([n])=>n),ids=[...new Set(prev.map(n=>1+Math.floor((n-1)/10)))];
+   return '<h2>Your answers</h2><p>Check the text below. You can go back and change any answer. Nothing is sent until you send the message yourself.</p>'+
+    '<div class="tm-wrap">'+ls(ids,n=>str('qa:'+n,'Edit · '+es(db.topics[n-1].t)))+'</div>'+
+    '<label for="ft-author">Your name or how you’re related (optional)</label><input id="ft-author" autocomplete="off" value="'+es(whoAnswers)+'">'+
+    '<label class="qa-tick"><input type="checkbox" id="ft-qonly"'+(qOnly?' checked':'')+db.ui[22]+
+    '<textarea id="ft-result" rows="10" aria-label="Answers to copy" readonly></textarea>'+
+    '<div class="tm-wrap">'+str('qa:copy','Copy my answers','tm-deep')+str('qa:save','Save as a text file')+(db.web?.reply?'<a id="ft-mail"></a>':'')+'</div>'+
+    '<p id="ft-bigmail" hidden>Your answers may be too long for a mail link. Copy and paste them into the email, or attach the saved file.</p><p id="ft-status" role="status"></p>'+
+    db.ui[23]
+  }
+  function qWarn(e){
+   if(qTaken().length&&qSummary()!==qSent){e.preventDefault();e.returnValue=''}
+  }
+  function openQuestions(id=0){
+   if(priv||!db.topics)return;
+   const old=pane;
+   if(!getFt('questions')){
+    nav.insertAdjacentHTML('afterend','<section class="ft-page" id="ft-questions" hidden aria-label="Questions for the family"></section>');
+    window.addEventListener('beforeunload',qWarn);
+    getFt('questions').addEventListener('input',e=>{
+     let t=e.target;
+     if(t===getFt('topicfind')){
+      qFilter=t.value;
+      if(!qBrowse){
+       qReview=false;qBrowse=true;
+       const a=getFt('answers');a.innerHTML=qListed()
+      }
+      qSide();qMatch();
+      if(window.innerWidth>=740&&getFt('answers').getBoundingClientRect().top<0)getFt('answers').scrollIntoView({block:'start'});
+      return
+     }
+     if(t.dataset.answer){let n=+t.dataset.answer;if(t.value)qAnswers.set(n,t.value);else qAnswers.delete(n)}
+     if(t===getFt('author'))whoAnswers=t.value;
+     if(t===getFt('qonly'))qOnly=t.checked;
+     qUpdate()
+    })
+   }
+   qPick=+id&&db.topics[id-1]?+id:qPick||1;
+   if(id!=='review')qFilter='';
+   qBrowse=id==='list'||(!id&&(!qPick||!getFt('answers')||qBrowse));
+   qReview=id==='review'&&qTaken().length>0;
+   setPane('questions');
+   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>There are '+db.topics.length+' sets of ten. Answer as few as you like. <strong>Save or copy your answers before closing this page.</strong> They stay in this tab while it’s open.</p></div>'+
+    '<div class="tm-wrap">'+str('qa:list','See all 200')+str('qa:all','Download questions')+str('qa:review','My answers','tm-deep')+'</div></div>';
+   const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all 200 questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div id="ft-topiclist"></div></aside>';
+   getFt('questions').innerHTML=head+'<div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
+   if(qBrowse){getFt('topic').insertAdjacentHTML('afterbegin',as('', 'Jump to a topic…'));qMatch()}
+   getFt('topic').value=qReview||qBrowse?'':qPick;
+   getFt('topic').onchange=e=>openQuestions(e.target.value);
+   qSide();
+   const el=qs('#ft-topiclist .ft-current');if(el)getFt('topiclist').scrollTop=el.offsetTop-140;
+   if(old==='questions'&&id&&window.innerWidth<740)getFt('answers').scrollIntoView({block:'start'})
+  }
+  async function qAction(arg){
+   if(arg==='all'||arg==='save'){qSave(arg==='all');return}
+   if(arg==='copy'){
+    const text=qSummary();
+    try{await navigator.clipboard.writeText(text);qSent=text;getFt('status').textContent='Copied. Paste the text into your message.'}
+    catch(e){getFt('result').focus();getFt('result').select();getFt('status').textContent='Choose Copy to save the selected text.'}
+    return
+   }
+   openQuestions(arg)
+  }
+
   const sizeWatch=typeof ResizeObserver==='function'?new ResizeObserver(resizeMap):null;
   sizeWatch?.observe(controls.map);sizeWatch?.observe(controls.tree);
   function hide(){if(document.hidden)stop()}
@@ -1013,7 +1465,7 @@ function mountAlbum(root,db,images,inside) {
   shell.addEventListener('keydown',press);
   shell.classList.add('k-mounted');
   showMode(!priv||!inside.mode||inside.mode==='overview');
-  return {resumeAt,get shown(){return shown},stop,destroy(){stop();cancelAnimationFrame(win);sizeWatch?.disconnect();document.removeEventListener('visibilitychange',hide);shell.removeEventListener('click',operate);shell.removeEventListener('keydown',press)}}
+  return {resumeAt,openFull,openQuestions,get shown(){return !!pane||shown},stop,destroy(){stop();drawNav?.disconnect();window.removeEventListener('beforeunload',qWarn);cancelAnimationFrame(win);sizeWatch?.disconnect();document.removeEventListener('visibilitychange',hide);shell.removeEventListener('click',operate);shell.removeEventListener('keydown',press)}}
  }
 
  let overview=null;
