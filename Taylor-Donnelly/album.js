@@ -34,9 +34,9 @@
  async function movie(video,note){
   try{
    let u=await unbox('film.bin','video/mp4');if(!video.isConnected)return;
-   video.src=u;note.textContent='2 minutes 49 seconds · Silent film';
+   video.src=u;note.textContent='3 minutes 31 seconds · Silent film';
    video.onerror=()=>{note.textContent='This browser can’t play the film. Try opening the invitation in Safari or Chrome.'};
-   video.play().catch(()=>{if(video.isConnected)note.textContent='Press play to start the film. Silent · 2 min 49 sec'})
+   video.play().catch(()=>{if(video.isConnected)note.textContent='Press play to start the film. Silent · 3 min 31 sec'})
   }catch{
    if(note.isConnected)note.textContent='The film couldn’t load. Check the connection, then reopen the film.'
   }
@@ -73,13 +73,21 @@
   if(opening)return;
   const end=raw.trim().split('#').pop().trim(),[code,suffix='']=end.split('/');
   const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos)$/.test(suffix)?suffix:'';
-  if(!/^[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
+  if(!/^(?:F2-)?[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
   if(!window.isSecureContext||!window.crypto?.subtle){promptUser('Please open the full link in a current browser using https.');return}
   opening=true;button.disabled=true;panel.hidden=true;
   status.textContent='Opening the family album…';
   try{
-   const rawBytes=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
-   session=await crypto.subtle.importKey('raw',rawBytes,'AES-GCM',false,['decrypt']);rawBytes.fill(0);
+   const shared=code.length===46;
+   const encoded=shared?code.slice(3):code;
+   const rawBytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
+   try{
+    if(shared){
+     const wrapped=Uint8Array.from(atob('Xrdgtw7QILCCllx8cCa0AhGuuoH4WldtnxNThoct+5ZT1mYzv1qYSA=='),c=>c.charCodeAt(0));
+     const wrapper=await crypto.subtle.importKey('raw',rawBytes,'AES-KW',false,['unwrapKey']);
+     session=await crypto.subtle.unwrapKey('raw',wrapped,wrapper,'AES-KW','AES-GCM',false,['decrypt']);
+    }else session=await crypto.subtle.importKey('raw',rawBytes,'AES-GCM',false,['decrypt']);
+   }finally{rawBytes.fill(0)}
    vol=JSON.parse(plain.decode(await unseal('book.bin')));
    if(vol.formatVersion!==3)throw Error('Version');
   }catch(err){
@@ -405,7 +413,7 @@ function mountAlbum(root,db,images,inside) {
   if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
   let top='';
   if(!words.length&&!branch){
-   const openers=[35,53,147,124,142,5];
+   const openers=[152,53,147,124,142,5];
    top='<div class="ft-browse">'+ls(openers,n=>{
     const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
     const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
@@ -438,12 +446,12 @@ function mountAlbum(root,db,images,inside) {
   const points=db.groupGuide?.[k]||[],photo='<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'">';
   if(!points.length)return '<button type="button" class="tm-blow" data-do="bigger" aria-label="Enlarge or reduce picture">'+photo+'</button>';
   const mark=(p,i,list)=>{
-   const [x,y,id]=p,label=id?db.rel[id].n:'Who is this?',doit=id?'gotoperson:'+id:'note:'+n+'-'+letter;
-   if(list)return action(doit,'<b>'+(i+1)+'</b> '+es(label),'ft-tag');
-   return '<button type="button" class="ft-badge" data-do="'+doit+'" aria-label="'+es((i+1)+'. '+label)+'" title="'+es(label)+'" style="left:'+(100*x)+'%;top:'+(100*y)+'%">'+(i+1)+'</button>'
+   const [x,y,id,guess,role]=p,label=(role||(id?db.rel[id].n:'Who is this?'))+(guess?' (TBC)':''),doit=id?'gotoperson:'+id:'note:'+n+(letter?'-'+letter:'');
+   if(list)return action(doit,'<b>'+(i+1)+'</b> '+es(label),guess?'ft-tag ft-uncertain':'ft-tag');
+   return '<button type="button" class="ft-badge'+(guess?' ft-guess':'')+'" data-do="'+doit+'" aria-label="'+es((i+1)+'. '+label)+'" title="'+es(label)+'" style="left:'+(100*x)+'%;top:'+(100*y)+'%">'+(i+1)+'</button>'
   };
   return '<div class="ft-keyed"><div class="tm-blow"><div class="ft-target">'+photo+ls(points,(p,i)=>mark(p,i,false))+'</div></div>'+
-   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>Choose a number or name to see the person on the tree. No. 8 is still unknown.</small></div>'+
+   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>Choose a name to see the person on the tree.'+(points.some(q=>q[3])?' TBC marks a suggested identification.':'')+(points.some(q=>!q[2])?' Select an unnamed person to add a note.':'')+'</small></div>'+
    '<div class="ft-tags">'+ls(points,(p,i)=>mark(p,i,true))+'</div></div>'
  }
  function entryPic(k){return S.find(z=>z.pics.includes(k))}
@@ -1133,6 +1141,13 @@ function mountAlbum(root,db,images,inside) {
      const y=a.y+nodeHeight,base=y+(rm[id].mates.length?36:19);
      return '<g class="ft-social" data-pair="'+id+'-'+j+'">'+tag('M'+a.x+' '+y+'V'+base+'H'+b.x+'V'+y,false)+'</g>'
     }
+    if(rm[id].l-rm[j].l===2){
+     const centres=people.filter(v=>v.l===rm[j].l+1).map(v=>v.tx).sort((a,b)=>a-b);
+     const gaps=centres.slice(1).map((x,i)=>(x+centres[i])/2);
+     const col=gaps.sort((x,y)=>Math.abs(x-(a.x+b.x)/2)-Math.abs(y-(a.x+b.x)/2))[0];
+     const p='M'+(a.x+36)+' '+a.y+'V'+(a.y-20)+'H'+col+'V'+(b.y+nodeHeight+28)+'H'+(b.x-26)+'V'+(b.y+nodeHeight);
+     return '<g class="ft-social" data-pair="'+id+'-'+j+'">'+tag(p,false)+'</g>';
+    }
     const X=a.x+(rel==='Aunt'?25:43),yy=b.y+nodeHeight+(rel==='Aunt'?15:29);
     return '<g class="ft-social" data-pair="'+id+'-'+j+'">'+tag('M'+X+' '+a.y+'V'+yy+'H'+(b.x-32)+'V'+(b.y+nodeHeight),false)+'</g>'
    });
@@ -1344,11 +1359,11 @@ function mountAlbum(root,db,images,inside) {
    if(!all){qSent=qSummary();getFt('status').textContent='Check your Downloads folder for ‘My family notes.txt’. To carry on later, choose ‘Open saved answers’ and select that file.'}
   }
   const qImages={
-   19:'1B',21:'146A',22:'147C',24:'146C',27:'146D',28:'146E',29:'147B',30:'147E',33:'145C',34:'145C',36:'148D',37:'148E',
-   46:'145A',47:'145A',55:'148A',59:'84C',65:'112A',66:'112D',67:'118A',69:'40A',78:'35B',85:'84A',86:'151A',104:'50C',108:'82A',120:'50A',
-   127:'107B',128:'150A',130:'85C',131:'106A',134:'107A',135:'149A',137:'116A',138:'116B',
+   23:'158C',25:'157A',26:'157B',19:'1B',21:'146A',22:'147C',24:'146C',27:'146D',28:'146E',29:'147B',30:'147E',33:'145C',34:'145C',36:'158D',37:'148E',
+   48:'147E',50:'147E',46:'145A',47:'145A',55:'148A',59:'84C',65:'112A',66:'112D',67:'118A',69:'40A',78:'35B',85:'84A',86:'151A',102:'159C',104:'50C',108:'82A',120:'50A',
+   118:'159A',119:'159A',127:'107B',128:'150A',130:'85C',131:'106A',134:'107A',135:'149A',137:'116A',138:'116B',
    141:'53A',142:'53A',143:'53A',144:'53A',145:'53C',146:'106A',147:'53B',148:'53A',149:'53B',150:'53A',
-   161:'39B',167:'83D',168:'83E',169:'39A',170:'83F',172:'36A',176:'57B',177:'58A',179:'113A',180:'111B',184:'114B',185:'114B',186:'110B',191:'1A',193:'1B',195:'92A',196:'92A',
+   160:'160A',161:'39B',167:'83D',168:'83E',169:'39A',170:'83F',171:'152A',172:'155A',173:'36A',176:'156A',177:'155C',179:'113A',180:'111B',182:'35A',183:'35A',184:'161D',185:'114B',186:'110B',191:'1A',193:'1B',195:'92A',196:'92A',
    201:'111B',202:'112B',203:'119C',204:'58A',205:'55A',206:'40A',207:'42C',208:'42D',209:'44A',210:'83A',
    211:'133C',212:'134C',213:'135B',214:'136A',215:'105A',216:'108A',217:'72C',219:'109A',220:'115C',
    221:'60A',222:'117A',223:'60A',224:'60A',225:'139C',226:'123B',227:'129A',228:'131B',229:'132A',230:'96A',
@@ -1391,7 +1406,7 @@ function mountAlbum(root,db,images,inside) {
      if(!t)throw Error('version');
      const q=t.qs[(n-1)%10],title=earlier(tag[2].trim());
      if(!q)legacy.set(n,'Earlier note '+qPrint(n));
-     else if(title!==q&&title!==t.prior?.[n])throw Error('version');
+     else if(title!==q&&title!==t.prior?.[n]&&title!==t.previous?.[n])throw Error('version');
      flush();active=n;header=false;count++;continue
     }
     if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]){

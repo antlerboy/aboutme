@@ -581,4 +581,7 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
 @media(min-width:740px){#ft-questions #ft-topiclist{max-height:calc(100svh - 166px)}}
 @media(max-width:739px){#ft-topics .qa-toggles{padding:5px 0 0;gap:2px 10px}#ft-questions #ft-topiclist{max-height:91px}}
 
+.tm .ft-target .ft-guess,.tm .ft-target .ft-guess:hover{background:#974027;border:1.5px dashed white}
+.tm button.ft-tag.ft-uncertain{color:#7a301f;border-color:#c08e78}
+
 .tm .k-tour-source{font-size:13px;color:#405d55} .tm .k-tour-source strong{padding-right:6px}.tm .tm-snippet{height:auto}
