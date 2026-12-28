@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=d25a50bf0bdabe73':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=35ec44db45531922':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -72,7 +72,7 @@
  async function open(raw){
   if(opening)return;
   const end=raw.trim().split('#').pop().trim(),[code,suffix='']=end.split('/');
-  const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix)?suffix:'';
+  const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix)?suffix:'';
   if(!/^(?:F2-)?[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
   if(!window.isSecureContext||!window.crypto?.subtle){promptUser('Please open the full link in a current browser using https.');return}
   opening=true;button.disabled=true;panel.hidden=true;
@@ -98,7 +98,7 @@
   history.replaceState(null,'',location.pathname+'#'+code+(jump?'/'+jump:''));document.title=vol.uiTitle;
   const assets=vol.assets;delete vol.assets;
   vol.web={film:movie,reply:vol.reply,share:async(suffix,el)=>{
-    if(!/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix))return;
+    if(!/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix))return;
     const value=invitation+'/'+suffix;
     try{await navigator.clipboard.writeText(value);el.textContent='Link copied · family only'}
     catch{const field=document.createElement('input');field.setAttribute('aria-label','Family link to copy');field.readOnly=true;field.value=value;el.after(field);el.textContent='Copy the selected link';field.select()}
@@ -727,7 +727,7 @@ function mountAlbum(root,db,images,inside) {
    else if(db.rel[n])overview.openFinder(n,prefix==='b'?'branch':prefix==='fan'?'fan':'link',+b||0);
    return
   }
-  if(['research','walk','ideas','log'].includes(request)){overview.openResearch(request==='research'?'new':request);return}
+  if(['research','updates','walk','ideas','log'].includes(request)){overview.openResearch(request==='research'?'new':request);return}
   if(request==='tree'||/^p\d+$/.test(request)){const i=+request.slice(1);overview.openFull(db.rel[i]?i:1);return}
   if(request==='questions'||/^q\d+$/.test(request)){overview.openQuestions(+request.slice(1)||'list');return}
   if(request==='stories'||request==='photos'){book(request==='photos'?'gallery':'index','');return}
@@ -742,7 +742,7 @@ function mountAlbum(root,db,images,inside) {
    modal('The family map','<div class="k-movie"><video playsinline controls aria-label="The family map" id="tm-movie"></video><p id="tm-loading" role="status">Opening the film…</p></div>',ctx,back);
    db.web.film(get('movie'),get('loading'))
   }else if(doit==='index'){
-   modal('Stories and photographs',db.ui[5]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('research:new','New research')+action('research:sources','Sources')+action('credits','Acknowledgements')+'</div><div class="ft-filters">'+sections()+'<label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label></div><div id="tm-chapters"></div></div>',ctx,back);
+   modal('Stories and photographs',db.ui[5]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('research:updates','Family updates')+action('research:new','New research')+action('research:sources','Sources')+action('credits','Acknowledgements')+'</div><div class="ft-filters">'+sections()+'<label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label></div><div id="tm-chapters"></div></div>',ctx,back);
    get('shelfpick').value=shelfGroup;get('shelfpick').onchange=e=>{shelfGroup=+e.target.value;feedList(stateBook)};
    get('seek').value=stateBook;get('seek').oninput=e=>{stateBook=e.target.value;feedList(stateBook)};feedList(stateBook)
   }else if(doit==='credits'){
@@ -1242,7 +1242,7 @@ function mountAlbum(root,db,images,inside) {
    controls.list.innerHTML=displayGroup();
    const walk=!!bag.length&&db.road.some(r=>item(r[5])?.p===sel.p);
    const intro=pick?str('from:'+pick,'Four branches','tm-text')+str('relate:'+pick,'How are we related?','tm-text'):
-    walk?str('research:walk',es(db.roadTitle),'tm-text')+str('case:'+db.newStories[0],'Compare the garden slides','tm-text'):'';
+    walk?str('research:updates','Family updates','tm-text')+str('research:walk',es(db.roadTitle),'tm-text')+str('case:'+db.newStories[0],'Compare the garden slides','tm-text'):'';
    const when=life?str('lifemode:place','People at this place','tm-text'):'';
    if(intro||when)controls.list.insertAdjacentHTML('beforeend','<div class="fp-shortcut">'+intro+when+'</div>');
    const cur=qs('.k-chips [aria-current="true"]');
@@ -2240,6 +2240,25 @@ function mountAlbum(root,db,images,inside) {
     (ls(checks,row)||'<p>No parent link marked TBC appears on this route. There may still be names missing.</p>')+
     '<div class="fp-actions">'+str('checkfan:'+start,'Find gaps in pictures and records')+shareLink('checks'+start,'Copy link')+'</div></section>'
   }
+  // Use the same reviewed accounts as the story credits and the sources list.
+  // Optional picture keys refer to a photograph in the first linked story.
+  function familyUpdates(){
+   const rows=db.records.filter(([,url,kind,,,stories])=>!url&&kind==='Family recollections'&&stories.length).reverse();
+   return '<section class="fp-searchlog" id="family-updates"><h3>Family updates</h3>'+
+    '<p>These corrections and memories are now in the album. Open a story to read the full account. If you remember it differently, you can add your own note.</p>'+
+    '<label>Find a change <input type="search" id="family-log-query" placeholder="Name, place, story number, or date"></label><div id="family-log-items">'+
+    ls(rows,([title,,,note,,stories,,photo])=>{
+     const credit=note.match(/^(.+?, \d{1,2} [A-Za-z]+ \d{4})\. (.+)$/s);
+     const [n,...other]=stories,story=S[n-1],pos=photo?story.pics.indexOf(photo):-1;
+     const letter=pos>=0?String.fromCharCode(65+pos):'';
+     const showPhoto=letter?action('pic:'+photo+'~'+n,'See picture '+letter,'tm-text'):'';
+     const related=other.length?'<details><summary>Also in '+other.length+(other.length===1?' story':' stories')+'</summary><div class="fp-actions">'+
+      ls(other,k=>stbtn(k,k+' · '+S[k-1].title))+'</div></details>':'';
+     return '<article class="fp-logitem"><div><small>'+es(credit?credit[1]:'Family recollection')+'</small><h4>'+es(title)+'</h4></div>'+
+      '<div><p>'+es(credit?credit[2]:note)+'</p><div class="fp-actions">'+stbtn(n,n+' · '+story.title)+showPhoto+
+      action('note:'+n+(letter?'-'+letter+'-photo':''),'Add a correction','tm-text')+'</div>'+related+'</div></article>'
+    })+'</div><p id="family-nomatch" role="status" hidden>Try another name, place, or story number.</p></section>'
+  }
   function workLog(){
    const rows=db.research.log;
    return '<section class="fp-searchlog"><h3>Search notes · '+es(db.reportDate)+'</h3><p>'+es(db.sourceIntro)+'</p>'+
@@ -2273,10 +2292,10 @@ function mountAlbum(root,db,images,inside) {
   }
   function openResearch(mode='new',id=0){
    const same=pane==='research';if(!same)setPane('research');
-   const tabs=[['new','New stories'],['walk',db.roadTitle],['check','Links to check'],['sources','Sources'],['log','Search notes'],['ideas','Ideas and tools']];
+   const tabs=[['new','New stories'],['updates','Family updates'],['walk',db.roadTitle],['check','Links to check'],['sources','Sources'],['log','Search notes'],['ideas','Ideas and tools']];
    if(mode==='check'&&id&&rm[id])focusChecks=id;
    const el=fst('research'),section=mode==='case'?'new':mode;
-   const content=mode==='new'?newFindings():mode==='walk'?streetWalk():mode==='sources'?registryShell():mode==='log'?workLog():mode==='check'?uncertainLinks():mode==='case'?oneCase(+id):ideas();
+   const content=mode==='new'?newFindings():mode==='updates'?familyUpdates():mode==='walk'?streetWalk():mode==='sources'?registryShell():mode==='log'?workLog():mode==='check'?uncertainLinks():mode==='case'?oneCase(+id):ideas();
    const share=mode==='sources'?(refOne>=0?'source'+(refOne+1):refWho?'refs'+refWho:'sources'):mode==='case'?'case'+id:mode==='new'?'research':mode==='check'?'checks'+(focusChecks||mine||anchor):mode;
    el.innerHTML='<div class="fp-head"><div><h2>Family research</h2><p>Follow an address, compare the photographs, or help with a name.</p></div><div class="fp-actions">'+
     str('questions','All questions')+(section==='sources'?shareLink('sources','Copy sources link'):shareLink(share,'Copy page link'))+'</div></div><div class="fp-tabs">'+ls(tabs,([k,t])=>chip('research:'+k,t,section===k))+'</div>'+content;
@@ -2304,7 +2323,7 @@ function mountAlbum(root,db,images,inside) {
   }
 
 
-  // The register includes only published addresses. A source can be an index,
+  // Contributions from the family have no public URL. A source can be an index,
   // an original, or background to a place. Do not infer proof from a mention.
   const recordTypes=[...new Set(db.records.map(row=>row[2]))].sort((a,b)=>a.localeCompare(b,'en'));
   const registryIndex=db.records.map(([title,url,kind,note,ids,stories,code])=>
