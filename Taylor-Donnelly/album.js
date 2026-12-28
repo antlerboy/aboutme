@@ -1406,7 +1406,7 @@ function mountAlbum(root,db,images,inside) {
      if(!t)throw Error('version');
      const q=t.qs[(n-1)%10],title=earlier(tag[2].trim());
      if(!q)legacy.set(n,'Earlier note '+qPrint(n));
-     else if(title!==q&&title!==t.prior?.[n]&&title!==t.previous?.[n])throw Error('version');
+     else if(title!==q&&title!==t.prior?.[n]&&title!==t.previous?.[n]&&!t.earlier?.[n]?.includes(title))throw Error('version');
      flush();active=n;header=false;count++;continue
     }
     if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]){
