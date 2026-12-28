@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=ce376873367d9b19':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=0f9430076bc24c2c':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -124,7 +124,13 @@ function mountAlbum(root,db,images,inside) {
  const loc=k=>P[k].title, age=e=>e.d+(e.q?' (TBC)':''), sn=(n)=>'Story '+pad(n), docTitle=k=>priv?inside.titles[k].title:T[k];
  const nl=Object.keys(N).sort((a,b)=>N[a].localeCompare(N[b],'en-GB'));
  const towns=Object.keys(P).sort((a,b)=>loc(a).localeCompare(loc(b),'en-GB'));
- const by=(arr,fun)=>arr.map(fun).join(' · '), item=e=>E[e-1];
+ const by=(arr,fun)=>arr.map(fun).join(' · ');
+ // The timeline is chronological. IDs stay fixed so an older family link keeps its destination.
+ const eventIndex=new Map(E.map((e,i)=>[e.id,i]));
+ const item=id=>E[eventIndex.get(Number(id))];
+ const positionOfEvent=e=>eventIndex.get(e.id);
+ const eventStep=(e,delta)=>E[Math.max(0,Math.min(E.length-1,positionOfEvent(e)+delta))].id;
+ const atTimelineEnd=e=>e===E[E.length-1];
  const sv=Object.fromEntries(E.map(e=>[e.id,norm([e.id,e.d,e.h,e.b,loc(e.p),P[e.p].aliases||'',e.o&&loc(e.o),e.k,...e.w.map(i=>N[i]),...e.s].join(' '))]));
  const heading=priv?'Family map':db.ui[0];
  const label=priv?db.ui[1]:'Family album  ·  1799–2026';
@@ -235,7 +241,7 @@ function mountAlbum(root,db,images,inside) {
   };
   let earlier='';
   for(const e of active){
-   if(e.id>=now.id)break;
+   if(positionOfEvent(e)>=positionOfEvent(now))break;
    if(!field.trail.checked||!e.o)continue;
    const a=at(e.o),b=at(e.p);
    if(dist(a,b)<9||!(inBox(a)&&inBox(b)))continue;
@@ -271,11 +277,11 @@ function mountAlbum(root,db,images,inside) {
   const drawn=[];const toLabel=[];
   let minor='',dots='',main='';
   let nm=0;
-  for(const [k,e] of [...locs.entries()].sort((a,b)=>Math.abs(a[1].id-now.id)-Math.abs(b[1].id-now.id))){
+  for(const [k,e] of [...locs.entries()].sort((a,b)=>Math.abs(positionOfEvent(a[1])-positionOfEvent(now))-Math.abs(positionOfEvent(b[1])-positionOfEvent(now)))){
    const point=at(k);
    if(k===place||k===first||!inBox(point,10)||dist(point,target)<14||(fromOK&&dist(point,origin)<12))continue;
    if(drawn.some(z=>dist(z,point)<10))continue;
-   const old=e.id<=now.id, colour=old?'#477973':'#7b938c';
+   const old=positionOfEvent(e)<=positionOfEvent(now), colour=old?'#477973':'#7b938c';
    const [xx,yy]=point;if(boxes.some(([x0,y0,x1,y1])=>xx>x0-6&&xx<x1+6&&yy>y0-6&&yy<y1+6))continue;
    boxes.push([xx-6,yy-6,xx+6,yy+6]);
    if(dist(point,target)>65&&!P[k].area)toLabel.push([k,point])
@@ -314,7 +320,7 @@ function mountAlbum(root,db,images,inside) {
   schedule()
  }
  function focusSpot(k){
-  const same=active.filter(e=>e.p===k),e=same.find(x=>x.id>current.id)||same[0];
+  const same=active.filter(e=>e.p===k),e=same.find(x=>positionOfEvent(x)>positionOfEvent(current))||same[0];
   if(e){pause();select(active.indexOf(e),true)}
  }
  const countAt=k=>E.filter(e=>e.p===k).length;
@@ -961,10 +967,10 @@ function mountAlbum(root,db,images,inside) {
   }
   function start(){
    if(playing){stop();return}
-   pause();if(!bag.length||sel.id===E.length)onEvent(1,true);
+   pause();if(!bag.length||atTimelineEnd(sel))onEvent(E[0].id,true);
    playing=true;controls.play.textContent='Ⅱ';controls.play.title='Pause';controls.play.setAttribute('aria-label','Pause');
-   const next=()=>{if(!shell.isConnected||document.hidden||!shown||sel.id===E.length){stop();return}
-    onEvent(sel.id+1,true);if(sel.id===E.length)stop();else runTimer=setTimeout(next,4700)};
+   const next=()=>{if(!shell.isConnected||document.hidden||!shown||atTimelineEnd(sel)){stop();return}
+    onEvent(eventStep(sel,1),true);if(atTimelineEnd(sel))stop();else runTimer=setTimeout(next,4700)};
    runTimer=setTimeout(next,2200)
   }
   function drawDates(){
@@ -980,8 +986,8 @@ function mountAlbum(root,db,images,inside) {
     const y=yearNow();s.value=y;s.classList.remove('unplaced');s.setAttribute('aria-valuetext',String(y));
     s.style.setProperty('--pc',posx(y)+'%');controls.when.textContent=y;controls.when.classList.remove('long')
    }
-   qs('[data-kin="event:prev"]').disabled=!!now&&sel.id===1;
-   qs('[data-kin="event:next"]').disabled=!!now&&sel.id===E.length
+   qs('[data-kin="event:prev"]').disabled=!!now&&sel===E[0];
+   qs('[data-kin="event:next"]').disabled=!!now&&atTimelineEnd(sel)
   }
   const marea=k=>P[k].zone;
   function inScope(k){return zone==='all'||zone==='world'||(zone==='eu'&&marea(k)!=='world')||zone===marea(k)||(zone==='gb'&&marea(k)==='ldn')}
@@ -1326,7 +1332,7 @@ function mountAlbum(root,db,images,inside) {
    if(what==='wide'){wide=!wide;centreTree=true;paintTree()}
    if(what==='zoom')zoom(arg==='in'?.56:1.85);
    if(what==='tick')start();
-   if(what==='event')onEvent(clip(sel.id+(arg==='prev'?-1:1),1,E.length));
+   if(what==='event')onEvent(eventStep(sel,arg==='prev'?-1:1));
    if(what==='who'){showPerson(arg);if(el.closest('.k-profile,.k-members'))nav.scrollIntoView({block:'start'})}
    if(what==='at')onEvent(arg);
    if(what==='place'){showPlace(arg,null,!!el.closest('.k-members'));if(el.closest('.k-members'))nav.scrollIntoView({block:'start'})}
@@ -1342,7 +1348,7 @@ function mountAlbum(root,db,images,inside) {
    if(!shown||pane||ev.target.closest('input,textarea,select,dialog,a,button'))return;
    const key=ev.key;
    if((key==='Enter'||key===' ')&&leaf(ev)){ev.preventDefault();operate(ev);return}
-   if(key==='ArrowLeft'||key==='ArrowRight'){ev.preventDefault();onEvent(clip(sel.id+(key==='ArrowLeft'?-1:1),1,E.length))}
+   if(key==='ArrowLeft'||key==='ArrowRight'){ev.preventDefault();onEvent(eventStep(sel,key==='ArrowLeft'?-1:1))}
   }
   controls.slider.oninput=ev=>gotoYear(ev.target.value);
   controls.pin.onchange=ev=>showPlace(ev.target.value);
