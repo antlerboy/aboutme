@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=f02fea4a7ec47efb':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -72,7 +72,7 @@
  async function open(raw){
   if(opening)return;
   const end=raw.trim().split('#').pop().trim(),[code,suffix='']=end.split('/');
-  const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos)$/.test(suffix)?suffix:'';
+  const jump=/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix)?suffix:'';
   if(!/^(?:F2-)?[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
   if(!window.isSecureContext||!window.crypto?.subtle){promptUser('Please open the full link in a current browser using https.');return}
   opening=true;button.disabled=true;panel.hidden=true;
@@ -98,7 +98,7 @@
   history.replaceState(null,'',location.pathname+'#'+code+(jump?'/'+jump:''));document.title=vol.uiTitle;
   const assets=vol.assets;delete vol.assets;
   vol.web={film:movie,reply:vol.reply,share:async(suffix,el)=>{
-    if(!/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos)$/.test(suffix))return;
+    if(!/^(?:\d{1,3}[A-Z]?|tree|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix))return;
     const value=invitation+'/'+suffix;
     try{await navigator.clipboard.writeText(value);el.textContent='Link copied · family only'}
     catch{const field=document.createElement('input');field.setAttribute('aria-label','Family link to copy');field.readOnly=true;field.value=value;el.after(field);el.textContent='Copy the selected link';field.select()}
@@ -116,7 +116,7 @@ function mountAlbum(root,db,images,inside) {
  const {events:E,places:P,names:N,outlines:G,labels:B,colours:C,tour,stories:S,titles:T}=db;
  const priv=!!inside, qs=t=>root.querySelector(t), get=id=>qs('#tm-'+id);
  const es=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
- const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9\u0400-\u04ff]+/g,' ').trim();
  const ls=(a,fn)=>a.map(fn).join(''), pad=x=>String(x).padStart(2,'0'), as=(v,t)=>'<option value="'+es(v)+'">'+es(t)+'</option>';
  const action=(key,tx,cl='',title='')=>'<button type="button" data-do="'+es(key)+'" class="'+cl+'"'+(title?' aria-label="'+es(title)+'" title="'+es(title)+'"':'')+'>'+tx+'</button>';
  const jump=(key,tx)=>'<a href="#'+es(key)+'">'+es(tx)+'</a>';
@@ -125,7 +125,7 @@ function mountAlbum(root,db,images,inside) {
  const nl=Object.keys(N).sort((a,b)=>N[a].localeCompare(N[b],'en-GB'));
  const towns=Object.keys(P).sort((a,b)=>loc(a).localeCompare(loc(b),'en-GB'));
  const by=(arr,fun)=>arr.map(fun).join(' · '), item=e=>E[e-1];
- const sv=Object.fromEntries(E.map(e=>[e.id,norm([e.id,e.d,e.h,e.b,loc(e.p),e.o&&loc(e.o),e.k,...e.w.map(i=>N[i]),...e.s].join(' '))]));
+ const sv=Object.fromEntries(E.map(e=>[e.id,norm([e.id,e.d,e.h,e.b,loc(e.p),P[e.p].aliases||'',e.o&&loc(e.o),e.k,...e.w.map(i=>N[i]),...e.s].join(' '))]));
  const heading=priv?'Family map':db.ui[0];
  const label=priv?db.ui[1]:'Family album  ·  1799–2026';
  const booklet=priv?'':action('index','All '+S.length+' stories')+action('idpics','Photographs to identify')+action('note:general',db.ui[2],'tm-deep');
@@ -385,6 +385,7 @@ function mountAlbum(root,db,images,inside) {
  const stack=[];let message=null,lastPicture=null,backEl=null;
  const bodyContent=()=>field.content;
  function modal(title,inset,ctx,back=false){
+  leaveClip();
   if(!field.dialog.open){
    backEl=document.activeElement;
    field.dialog.showModal()
@@ -396,6 +397,7 @@ function mountAlbum(root,db,images,inside) {
   qs('.tm-close').focus({preventScroll:true})
  }
  function dismiss(){
+  leaveClip();
   stack.length=0;
   if(!priv&&field.dialog.open){if(get('movie'))get('movie').pause();field.dialog.close()}
   if(!priv){field.content.innerHTML='';if(backEl?.isConnected)backEl.focus({preventScroll:true})}
@@ -403,7 +405,238 @@ function mountAlbum(root,db,images,inside) {
  let shelfGroup=0;
  const idsInStory=id=>(db.peopleByStory||{})[id]||[];
  const guideLine=id=>db.guides?.[id]||'';
- const storyEntries=S?S.map(z=>norm([pad(z.id),z.title,z.when,...z.body,z.caption,guideLine(z.id),...idsInStory(z.id).flatMap(i=>[db.rel[i].n,db.rel[i].full,db.rel[i].search])].join(' '))):[];
+
+ function linksHTML(items){
+  return ls(items.filter(p=>/^https?:\/\//i.test(p[1])),([name,url])=>'<a target="_blank" rel="noreferrer noopener" referrerpolicy="no-referrer" href="'+es(url)+'">'+es(name)+' ↗</a>')
+ }
+ const mapWords=S.map(s=>E.filter(e=>e.s.includes(s.id)).map(e=>[loc(e.p),P[e.p].aliases||''].join(' ')).join(' '));
+ const storyPlaces=n=>mapWords[n-1]||'';
+ const storyPic=(k,n)=>S[n-1]?.pics.includes(k)?n:entryPic(k)?.id;
+ function photoLink(k,n,cl='tm-art',txt=''){
+  return action('pic:'+k+'~'+storyPic(k,n),'<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'">'+(txt?'<span>'+es(txt)+'</span>':''),cl,'Open '+docTitle(k))
+ }
+ function comparisonHTML(n,idx=0,pair=false){
+  const [heading,items]=db.comparison[n];
+  const choice=(v,j)=>action('compare:'+n+'-'+j+'-'+Number(pair&&j>0),es(v[1]),'fp-chip').replace('<button ','<button aria-pressed="'+(idx===j)+'" ');
+  const single=([k,line,caption])=>'<figure>'+photoLink(k,n)+'<figcaption><b>'+es(line)+'</b> · '+es(caption)+'</figcaption></figure>';
+  const show=pair?[items[0],items[idx||1]]:[items[idx]];
+  return '<div class="fp-fit"><h3>'+es(heading)+'</h3><div class="fp-tabs">'+ls(items,choice)+
+   action('compare:'+n+'-'+(pair?idx:idx||1)+'-'+Number(!pair),pair?'One picture':'Side by side','fp-swap')+'</div></div>'+
+   '<div class="fp-pairphotos'+(pair?' fp-two':'')+'">'+ls(show,single)+'</div>'+
+   '<p class="fp-sub">Select a picture to enlarge it or leave a note.'+(pair&&items.length>2?' Choose another date or slide to compare it with the first.':'')+'</p>'
+ }
+ function houseRows(){
+  return '<section class="fp-directory"><h3>Two lists of neighbours</h3><p>'+es(db.houseNote)+'</p>'+
+   '<table><thead><tr>'+ls(db.houseTitles,v=>'<th scope="col">'+es(v)+'</th>')+'</tr></thead><tbody>'+
+   ls(db.houses,([number,a,b,c])=>'<tr'+(number==='3'?' class="fp-interest"':'')+'><th scope="row">'+es(number)+'</th><td>'+es(a)+'</td><td>'+es(b)+(number!=='1'?' <small>TBC</small>':'')+'</td><td>'+es(c)+'</td></tr>')+'</tbody></table></section>'
+ }
+ function roomBlock(i=2){
+  const [title,brief,n]=db.housePlan[i];
+  const pick=j=>action('room:'+j,es(db.housePlan[j][0]),'fp-room fp-r'+j).replace('<button ','<button aria-pressed="'+(i===j)+'" ');
+  return '<div class="fp-house"><h3>'+es(db.roomTitle)+'</h3><p>Choose a room. The sketch follows the family’s memories and isn’t to scale.</p>'+
+   '<div class="fp-cut"><div class="fp-rooms"><div class="fp-roof">'+pick(5)+'</div><div class="fp-floor">'+pick(4)+'<span>Bathroom and spare room</span></div>'+
+   '<div class="fp-floor fp-ground">'+pick(1)+pick(2)+pick(3)+'</div><div class="fp-door">'+pick(0)+'</div></div>'+
+   '<div class="fp-roomtext" aria-live="polite"><h4>'+es(title)+'</h4><p>'+es(brief)+'</p><div class="fp-actions">'+action('read:'+n,es(S[n-1].title),'tm-text')+
+   action('note:'+n+'--room'+i,'Add a memory','tm-text')+'</div></div></div></div>'
+ }
+ const placeAction=(id,txt)=>action('located:'+id,es(txt),'tm-text');
+ function streetWalk(){
+  return '<section class="fp-walk"><h3>'+es(db.roadTitle)+'</h3><p>'+es(db.roadIntro)+'</p><div class="fp-walksteps">'+
+   ls(db.road,([title,town,brief,n,k,event],j)=>'<article>'+photoLink(k,n)+'<div><small>'+(j+1)+' · '+es(town)+'</small><h4>'+es(title)+'</h4><p>'+es(brief)+'</p>'+
+    '<div class="fp-actions">'+action('read:'+n,'Read the story','tm-text')+placeAction(event,'See the map')+'</div></div></article>')+'</div>'+
+   '<div class="fp-links">'+linksHTML(db.routeLinks)+'</div><div class="fp-plan">'+roomBlock()+'</div></section>'
+ }
+ function caseView(n,summary=false){
+  const row=db.research.cases.find(item=>item[0]===n);
+  if(!row)return '';
+  const [id,title,first,doubt,next,g,k]=row;
+  return '<section class="fp-case">'+(summary?'<div class="fp-casephoto">'+photoLink(k,n)+'</div>':'')+'<div><h3>'+es(title)+'</h3>'+
+   '<dl><dt>What we have</dt><dd>'+es(first)+'</dd><dt>Still uncertain</dt><dd>'+es(doubt)+'</dd><dt>What might settle it</dt><dd>'+es(next)+'</dd></dl>'+
+   '<div class="fp-actions">'+(summary?action('read:'+id,es(S[id-1].title),'tm-text'):'')+action('note:'+id+'--case','Answer this question','tm-deep')+
+   action('gototopic:'+g,'Related questions','tm-text')+shareLink('case'+id,'Copy question link')+'</div></div></section>'
+ }
+ function storyExtra(n){
+  let html=db.comparison?.[n]?'<section class="fp-compare">'+comparisonHTML(n)+'</section>':'';
+  if(n===167)html+=houseRows();
+  if([152,153,170].includes(n))html+='<section class="fp-plan">'+roomBlock()+'</section>';
+  if([1,152,153,165,170].includes(n))html+='<div class="fp-actions">'+action('research:walk',es(db.roadTitle),'tm-text')+'</div>';
+  return html
+ }
+ function storyTail(n){
+  const html=caseView(n);
+  const other=db.newStories.filter(x=>n!==x&&db.cross[x].includes(n)).slice(0,3);
+  return html+(other.length?'<div class="fp-follow"><h3>From the family papers</h3>'+ls(other,id=>action('read:'+id,es(S[id-1].title),'tm-text'))+'</div>':'')
+ }
+ function picQuestion(k,n){
+  const guide=db.groupGuide[k],q=db.prompts?.[k]||db.help?.[k]?.[3];
+  if(q)return q;
+  if(guide?.some(x=>!x[2]))return 'Do you recognise anyone we haven’t named? Choose their number to tell us.';
+  if(guide?.some(x=>x[3]))return 'Can you confirm any of the names marked TBC?';
+  if(guide?.length)return 'What do you remember about the people in this picture?';
+  return 'What can you tell us about ‘'+docTitle(k)+'’?'
+ }
+ function picFooter(k,n,letter){
+  const a=S[n-1],caption=db.captions?.[k]||a.caption,q=picQuestion(k,n),link=db.photoEdges?.[k];
+  const tip=link?action('relationship:'+link.join('-'),'How are '+es(db.rel[link[0]].short)+' and '+es(db.rel[link[1]].short)+' related?','tm-text'):'';
+
+  const sub=caption&&caption!==q?'<p>'+es(caption)+'</p>':'';
+  return '<h3>'+es(docTitle(k))+'</h3>'+sub+
+   '<div class="fp-invite"><p>'+es(q)+'</p><div class="fp-actions">'+action('note:'+n+'-'+letter+'-photo','Write an answer','tm-deep')+
+    action('voice:'+n+'-'+letter+'-photo','Leave a voice note')+'</div></div>'+
+   '<div class="fp-actions">'+action('read:'+n,'Read '+es(a.title),'tm-text')+tip+shareLink(''+n+(letter||'A'),'Copy picture link')+'</div>'
+ }
+ function replySubject(arg,s,letter,marker){
+  const slot=letter?letter.charCodeAt(0)-65:0;
+  const k=s?.pics[slot],index=Number(marker);
+  let ref=s?db.ui[6]+sn(s.id)+(letter?', picture '+letter:''):'';
+  if(index>0)ref+=(db.photoDetails[k]?', '+db.photoDetails[k]:'')+', number '+index;
+  if(marker==='case')ref+=' · '+db.research.cases.find(v=>v[0]===s.id)?.[1];
+  if(/^room\d+$/.test(marker))ref+=' · '+db.housePlan[Number(marker.slice(4))][0];
+  const ask=index>0?'Who is number '+index+'? A name, a nickname, or how you know them would help.':
+    marker==='photo'||letter?picQuestion(k,s.id):marker==='case'?db.research.cases.find(v=>v[0]===s.id)?.[4]:'';
+  return {ref,ask}
+ }
+ function articleActions(k,arg,el){
+  if(k==='compare'){
+   const [n,i,b]=arg.split('-').map(Number),area=el.closest('.fp-compare');
+   area.innerHTML=comparisonHTML(n,i,!!b);
+   area.querySelector('.fp-chip[aria-pressed="true"]')?.focus({preventScroll:true})
+  }else if(k==='room'){
+   const area=el.closest('.fp-plan');area.innerHTML=roomBlock(+arg);area.querySelector('.fp-r'+arg)?.focus({preventScroll:true})
+  }else if(k==='research'){dismiss();if(arg==='sources')overview.openSources();else overview.openResearch(arg||'new')}
+  else if(k==='relationship'){const [start,end]=arg.split('-').map(Number);dismiss();overview.openFinder(start,'link',end)}
+  else if(k==='voice'){book('note',arg);openRecording()}
+  else return false;
+  return true
+ }
+
+
+ // Voice recordings live in memory. They can leave the page only by a
+ // deliberate save or the device's share sheet. Never include the URL.
+ const voiceNotes=new Map(),voiceLabels=new Map(),savedNotes=new Set();
+ function listClips(){
+  let box=get('myclips');
+  if(!box){
+   qs('.tm').insertAdjacentHTML('beforeend','<section id="tm-myclips" aria-label="Your recordings" hidden></section>');box=get('myclips')
+  }
+  box.hidden=!voiceNotes.size;
+  box.innerHTML='<h3>Your recordings in this tab</h3><p>Choose a recording to listen, share, or save. Closing this page clears these copies.</p>'+
+   '<div class="fp-actions">'+ls([...voiceNotes.keys()],id=>action('note:'+id,es(voiceLabels.get(id)||voiceName(id))+(savedNotes.has(id)?'':' · unsaved'),'tm-text'))+'</div>'
+ }
+ function keepVoice(id,file){voiceNotes.set(id,file);savedNotes.delete(id);listClips()}
+ function protectVoice(e){
+  if(recording||[...voiceNotes.keys()].some(id=>!savedNotes.has(id))){e.preventDefault();e.returnValue=''}
+ }
+ window.addEventListener('beforeunload',protectVoice);
+ let recording=null,clipUrl='',clipId='',voiceLabel='';
+ const voiceReady=()=>!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
+ const micTime=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+ function clearAudio(){
+  if(clipUrl){URL.revokeObjectURL(clipUrl);clipUrl=''}
+ }
+ function stopClip(){
+  const s=recording;if(!s)return;
+  s.wait=false;clearInterval(s.clock);
+  if(s.recorder&&s.recorder.state!=='inactive')try{s.recorder.stop()}catch{}
+  if(s.stream)for(const track of s.stream.getTracks())track.stop();
+  if(!s.recorder){recording=null;showVoice('Microphone request cancelled.')}
+ }
+ function leaveClip(){
+  clipId='';stopClip();clearAudio()
+ }
+ function voiceForm(){
+  return '<details class="fp-voice" id="tm-voice"><summary>Record or attach a voice note</summary>'+
+   '<p>Say who you are and what you remember. Please say whether the family can hear your recording. It stays in this tab until you save or share it. Closing or reloading the page loses this copy.</p>'+
+   '<div id="tm-voicedesk"></div><p id="tm-vnotice" role="status"></p></details>'
+ }
+ function openRecording(){
+  const el=get('voice');if(!el)return;
+  el.open=true;el.scrollIntoView({block:'nearest'});el.querySelector('button')?.focus({preventScroll:true})
+ }
+ function showVoice(notice=''){
+  const desk=get('voicedesk');if(!desk||!clipId)return;
+  const file=voiceNotes.get(clipId);
+  clearAudio();
+  if(recording){
+   desk.innerHTML='<div class="fp-actions"><span class="fp-time" id="tm-clock">'+(recording.wait?'Waiting for permission…':'0:00')+'</span>'+action('mic:stop',recording.wait?'Cancel':'Stop recording','fp-stop')+'</div>';
+  }else if(file){
+   clipUrl=URL.createObjectURL(file);
+   let native=false;
+   try{native=!!navigator.share&&!!navigator.canShare?.({files:[file]})}catch{}
+   desk.innerHTML='<audio id="tm-listen" controls playsinline></audio><div class="fp-actions">'+
+    action('mic:save','Save recording','tm-deep')+(native?action('mic:send','Share recording…'):'')+action('mic:remove','Remove','tm-text')+'</div>'+
+    '<p class="fp-sub">Save a copy, then attach it to your message. '+(native?'You can also use Share recording to choose an app and a recipient. ':'')+'The email and WhatsApp buttons below don’t attach a recording.</p>';
+   get('listen').src=clipUrl
+  }else{
+   desk.innerHTML='<div class="fp-actions">'+(voiceReady()?action('mic:record','Start recording','tm-deep')+'<span>Up to 4 minutes</span>':'<span>Recording isn’t available here. You can record in WhatsApp or choose a sound file.</span>')+'</div>'+
+    '<label for="tm-sound">Choose an existing recording</label><input type="file" id="tm-sound" accept="audio/*,.m4a,.ogg,.webm">';
+   get('sound').onchange=ev=>{
+    const f=ev.target.files?.[0];if(!f)return;
+    if(!/^audio\//i.test(f.type)&&!/\.(m4a|aac|ogg|mp3|wav|webm|mp4|opus)$/i.test(f.name)){showVoice('Choose an audio recording.');return}
+    if(f.size>32*1024*1024||!f.size){showVoice('Choose a recording of up to 32 MB.');return}
+    const ext=f.name.split('.').pop().toLowerCase();
+    const t=f.type||({'m4a':'audio/mp4','mp3':'audio/mpeg','webm':'audio/webm','ogg':'audio/ogg','wav':'audio/wav'}[ext])||'audio/mp4';
+    const suffix=['mp3','ogg','mp4','opus','aac','wav','m4a','webm','flac','caf'].includes(ext)?ext:'m4a';
+    keepVoice(clipId,new File([f],voiceName(clipId)+'.'+suffix,{type:t}));
+    showVoice('Ready to listen. A copy is in this tab only.')
+   }
+  }
+  get('vnotice').textContent=notice
+ }
+ const voiceName=id=>'Family-'+id.replaceAll(/[^a-zA-Z0-9-]/g,'').replaceAll(/-+/g,'-').replace(/-$/,'')+'-voice';
+ async function startClip(){
+  if(recording||!clipId||!voiceReady()||voiceNotes.has(clipId))return;
+  const id=clipId,s={wait:true,stream:null,recorder:null,chunks:[],clock:null};
+  recording=s;showVoice();
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(recording!==s||!s.wait||id!==clipId){stream.getTracks().forEach(t=>t.stop());return}
+   s.stream=stream;s.wait=false;
+   const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t));
+   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});s.recorder=rec;
+   rec.ondataavailable=e=>{if(e.data?.size)s.chunks.push(e.data)};
+   rec.onerror=()=>{s.failed=true;stopClip();if(recording===s){recording=null;showVoice('Recording stopped. Please try again or attach a sound file.')}};
+   rec.onstop=()=>{
+    clearInterval(s.clock);stream.getTracks().forEach(t=>t.stop());if(recording===s)recording=null;
+    if(s.failed)return;
+    const type=(rec.mimeType||s.chunks[0]?.type||'audio/webm').split(';')[0],ext=/mp4|aac/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm';
+    if(s.chunks.length)keepVoice(id,new File(s.chunks,voiceName(id)+'.'+ext,{type}));
+    if(clipId&&(!recording||recording===s))showVoice(clipId===id?(s.chunks.length?'Listen back before saving or sharing.':'No sound was captured. Please try again.'):'')
+   };
+   rec.start(1000);s.time=Date.now();showVoice('Recording. Stop when you’ve finished.');
+   s.clock=setInterval(()=>{
+    if(recording!==s||!get('clock')){clearInterval(s.clock);return}
+    const seconds=Math.floor((Date.now()-s.time)/1000);get('clock').textContent=micTime(seconds);
+    if(seconds>=240)stopClip()
+   },250)
+  }catch(e){
+   clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());
+   if(recording===s){recording=null;showVoice('The microphone isn’t available. You can choose a recording or send a voice note in WhatsApp.')}
+  }
+ }
+ async function micAction(arg){
+  if(arg==='record'){await startClip();return}
+  if(arg==='stop'){stopClip();return}
+  const file=voiceNotes.get(clipId),status=get('vnotice');if(!file||!status)return;
+  if(arg==='remove'){
+   status.innerHTML='Remove the recording from this tab? '+action('mic:delete','Remove it')+' '+action('mic:cancel','Keep it');return
+  }
+  if(arg==='cancel'){status.textContent='Recording kept in this tab.';return}
+  if(arg==='delete'){voiceNotes.delete(clipId);savedNotes.delete(clipId);voiceLabels.delete(clipId);listClips();showVoice('Removed from this tab.');return}
+  if(arg==='save'){
+   const a=document.createElement('a');a.download=file.name;a.href=clipUrl;a.click();savedNotes.add(clipId);listClips();
+   status.textContent='Check your downloads for '+file.name+'. Attach the file to your message.';return
+  }
+  if(arg==='send'){
+   const sentId=clipId,text=voiceLabel+(get('only')?.checked?' · Please keep this between us.':'');
+   try{await navigator.share({files:[file],title:'Family recording',text});savedNotes.add(sentId);listClips();status.textContent='Check the message in the app you chose.'}
+   catch(e){status.textContent=e.name==='AbortError'?'Sharing cancelled.':'This app couldn’t accept the recording. Save it and attach it to a message.'}
+  }
+ }
+ window.addEventListener('pagehide',leaveClip);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClip()});
+
+ const storyEntries=S?S.map(z=>norm([pad(z.id),z.title,z.when,...z.body,z.caption,storyPlaces(z.id),guideLine(z.id),...idsInStory(z.id).flatMap(i=>[db.rel[i].n,db.rel[i].full,db.rel[i].search])].join(' '))):[];
  const whoBtn=(i,name='')=>action('gotoperson:'+i,es(name||db.rel[i].n),'ft-who');
  const sections=()=>'<label class="tm-seek">Family or subject<select id="tm-shelfpick">'+as(0,'All stories')+ls(db.shelves,([title],i)=>as(i+1,title))+'</select></label>';
  function feedList(txt=''){
@@ -413,7 +646,7 @@ function mountAlbum(root,db,images,inside) {
   if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
   let top='';
   if(!words.length&&!branch){
-   const openers=[152,53,147,124,142,5];
+   const openers=[165,152,53,147,124,142,5,166,168];
    top='<div class="ft-browse">'+ls(openers,n=>{
     const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
     const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
@@ -438,20 +671,20 @@ function mountAlbum(root,db,images,inside) {
   const images='<div class="tm-shelf'+(s.pics.length===1?' tm-one':'')+'">'+picks+'</div><p class="tm-caption">'+es(s.caption)+'</p>';
   const mapped=ls(associated,e=>action('located:'+e.id,es(loc(e.p)+' · '+(e.untimed?'undated':e.d))+' on the map'));
   const text=ls(s.body,p=>'<p class="tm-sbody">'+es(p)+'</p>')+(n===80?db.ui[4]+ls(db.tale,x=>'<p class="tm-sbody">'+es(x)+'</p>')+'</details>':'');
-  return '<article class="tm-ch ft-story">'+intro+who+text+images+
-   '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+after+
+  return '<article class="tm-ch ft-story">'+intro+who+text+storyExtra(n)+images+
+   '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+storyTail(n)+after+
    '<div class="tm-wrap tm-ends">'+(n>1?action('turn:'+(n-1),'‹ '+sn(n-1)):'')+action('index','All stories')+(n<S.length?action('turn:'+(n+1),sn(n+1)+' ›'):'')+'</div></article>'
  }
  function captioned(k,n,letter){
   const points=db.groupGuide?.[k]||[],photo='<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'">';
   if(!points.length)return '<button type="button" class="tm-blow" data-do="bigger" aria-label="Enlarge or reduce picture">'+photo+'</button>';
   const mark=(p,i,list)=>{
-   const [x,y,id,guess,role]=p,label=(role||(id?db.rel[id].n:'Who is this?'))+(guess?' (TBC)':''),doit=id?'gotoperson:'+id:'note:'+n+(letter?'-'+letter:'');
+   const [x,y,id,guess,role]=p,label=(role||(id?db.rel[id].n:'Who is this?'))+(guess?' (TBC)':''),doit=id?'gotoperson:'+id:'note:'+n+'-'+(letter||'')+'-'+(i+1);
    if(list)return action(doit,'<b>'+(i+1)+'</b> '+es(label),guess?'ft-tag ft-uncertain':'ft-tag');
    return '<button type="button" class="ft-badge'+(guess?' ft-guess':'')+'" data-do="'+doit+'" aria-label="'+es((i+1)+'. '+label)+'" title="'+es(label)+'" style="left:'+(100*x)+'%;top:'+(100*y)+'%">'+(i+1)+'</button>'
   };
   return '<div class="ft-keyed"><div class="tm-blow"><div class="ft-target">'+photo+ls(points,(p,i)=>mark(p,i,false))+'</div></div>'+
-   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>Choose a name to see the person on the tree.'+(points.some(q=>q[3])?' TBC marks a suggested identification.':'')+(points.some(q=>!q[2])?' Select an unnamed person to add a note.':'')+'</small></div>'+
+   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>'+(points.some(t=>t[2])?'Choose a name to see the person on the tree.':es(db.badgeCaptions?.[k]||''))+''+(points.some(q=>q[3])?' TBC marks a suggested identification.':'')+(points.some(q=>!q[2])?' Select a number to add a name or a voice note.':'')+'</small></div>'+
    '<div class="ft-tags">'+ls(points,(p,i)=>mark(p,i,true))+'</div></div>'
  }
  function entryPic(k){return S.find(z=>z.pics.includes(k))}
@@ -463,7 +696,7 @@ function mountAlbum(root,db,images,inside) {
     seen.add(key);
     const letter=s.pics.length>1?String.fromCharCode(65+i):'';
     const sign=pad(s.id)+(letter?' '+letter:'');
-    const terms=norm([sign,sign.replace(/ /g,''),docTitle(key),s.title,s.when,s.caption,...s.body,...idsInStory(s.id).flatMap(i=>[db.rel[i].n,db.rel[i].search])].join(' '));
+    const terms=norm([sign,sign.replace(/ /g,''),docTitle(key),s.title,s.when,s.caption,storyPlaces(s.id),db.prompts?.[key]||'',db.help?.[key]?.[3]||'',...s.body,...idsInStory(s.id).flatMap(i=>[db.rel[i].n,db.rel[i].search])].join(' '));
     photos.push({s,key,sign,terms})
    }
   }));
@@ -479,6 +712,19 @@ function mountAlbum(root,db,images,inside) {
  }
  const shareLink=(suffix,label)=>db.web&&db.web.share?action('share:'+suffix,label,'k-share'):'';
  function openEntry(request){
+  if(request==='sources'||/^(?:refs|source)\d+$/.test(request)){
+   overview.openSources(request.startsWith('refs')?Number(request.slice(4)):0,request.startsWith('source')?Number(request.slice(6)):0);return
+  }
+  const novel=/^(b|link|life|case|checks|fan)(\d+)(?:-(\d+))?$/.exec(request);
+  if(novel){
+   const [,prefix,a,b]=novel,n=+a;
+   if(prefix==='life')overview.openLife(n);
+   else if(prefix==='case')overview.openResearch('case',n);
+   else if(prefix==='checks')overview.openResearch('check',n);
+   else if(db.rel[n])overview.openFinder(n,prefix==='b'?'branch':prefix==='fan'?'fan':'link',+b||0);
+   return
+  }
+  if(['research','walk','ideas','log'].includes(request)){overview.openResearch(request==='research'?'new':request);return}
   if(request==='tree'||/^p\d+$/.test(request)){const i=+request.slice(1);overview.openFull(db.rel[i]?i:1);return}
   if(request==='questions'||/^q\d+$/.test(request)){overview.openQuestions(+request.slice(1)||'list');return}
   if(request==='stories'||request==='photos'){book(request==='photos'?'gallery':'index','');return}
@@ -493,7 +739,7 @@ function mountAlbum(root,db,images,inside) {
    modal('The family map','<div class="k-movie"><video playsinline controls aria-label="The family map" id="tm-movie"></video><p id="tm-loading" role="status">Opening the film…</p></div>',ctx,back);
    db.web.film(get('movie'),get('loading'))
   }else if(doit==='index'){
-   modal('Stories and photographs',db.ui[5]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('credits','Sources')+'</div><div class="ft-filters">'+sections()+'<label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label></div><div id="tm-chapters"></div></div>',ctx,back);
+   modal('Stories and photographs',db.ui[5]+action('read:1','The original tree')+action('gallery','All pictures')+action('idpics','Who’s in these pictures?')+action('research:new','New research')+action('research:sources','Sources')+action('credits','Acknowledgements')+'</div><div class="ft-filters">'+sections()+'<label class="tm-seek">Find a story<input type="search" id="tm-seek" placeholder="Name, place, story number, or any words"></label></div><div id="tm-chapters"></div></div>',ctx,back);
    get('shelfpick').value=shelfGroup;get('shelfpick').onchange=e=>{shelfGroup=+e.target.value;feedList(stateBook)};
    get('seek').value=stateBook;get('seek').oninput=e=>{stateBook=e.target.value;feedList(stateBook)};feedList(stateBook)
   }else if(doit==='credits'){
@@ -513,31 +759,35 @@ function mountAlbum(root,db,images,inside) {
   }else if(doit==='pic'){
    const [k,num]=arg.split('~'),a=stack[stack.length-(back?2:1)];
    s=S[(Number(num)||(a?.[0]==='read'?Number(a[1]):a?.[0]==='idpics'?db.help[k]?.[0]:current?.s.find(id=>S[id-1].pics.includes(k))))-1]||entryPic(k);
+   if(!s?.pics.includes(k))s=entryPic(k);if(!s)return;
    const n=s.id,i=s.pics.indexOf(k),lettr=s.pics.length>1?String.fromCharCode(65+i):'';
-   const q=db.help[k];
-   modal(sn(n)+(lettr?' · Picture '+lettr:''),'<div class="tm-ch tm-photo">'+captioned(k,n,lettr)+'<div class="tm-wrap">'+(i? action('other:'+s.pics[i-1]+'~'+n,'‹ Previous'):'')+action('bigger','Change size')+(i<s.pics.length-1?action('other:'+s.pics[i+1]+'~'+n,'Next ›'):'')+'</div><h3>'+es(docTitle(k))+'</h3><p>'+es(q&&q[0]===n?q[3]:s.caption)+'</p><div class="tm-wrap">'+action('note:'+n+'-'+lettr,'Add a name or a memory','tm-deep')+action('read:'+n,'Read '+sn(n).toLowerCase())+shareLink(''+n+(lettr||'A'),'Copy picture link')+'</div></div>',ctx,back)
+   const footer=picFooter(k,n,lettr);
+   modal(sn(n)+(lettr?' · Picture '+lettr:''),'<div class="tm-ch tm-photo">'+captioned(k,n,lettr)+'<div class="tm-wrap">'+(i? action('other:'+s.pics[i-1]+'~'+n,'‹ Previous'):'')+action('bigger','Change size')+(i<s.pics.length-1?action('other:'+s.pics[i+1]+'~'+n,'Next ›'):'')+'</div>'+footer+'</div>',ctx,back)
   }else if(doit==='note'){
-   const [num,letter='']=String(arg||'general').split('-');
+   const [num,letter='',marker='']=String(arg||'general').split('-');
    const s=S[Number(num)-1];
    const subject=num.startsWith('p')?db.rel[+num.slice(1)]:null;
-   const prefix=subject?'Family tree · '+subject.n:s?db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+' · '+s.title:db.ui[7];
+   const reply=replySubject(arg,s,letter,marker),memoId=[num,letter,marker].join('-');
+   const reference=num.startsWith('ref')?db.records[Number(num.slice(3))-1]:null;const prefix=reference?'Source · '+reference[0]:subject?'Family tree · '+subject.n:s?reply.ref+' · '+s.title:db.ui[7];
    modal(db.ui[8],'<div class="tm-ch"><h3>'+es(prefix)+db.ui[9]+
+   (reply.ask?'<p class="fp-ask">'+es(reply.ask)+'</p>':'')+voiceForm()+
    '<label class="tm-seek">Your note<textarea rows="5" id="tm-note" placeholder="I remember …"></textarea></label><label class="tm-seek">Your name, if you’d like to add it<input id="tm-sender" type="text"></label>'+
-   db.ui[10]+
+   db.ui[10]+'<p class="fp-policy">'+es(db.reviewNote)+'</p>'+
    db.ui[11]+action('copy','Copy note','tm-deep')+action('text','Save as text')+'<a class="tm-wa" href="https://wa.me/" id="tm-wa" rel="noreferrer noopener" target="_blank">Open WhatsApp ↗</a></div>'+
    '<p class="tm-quiet" id="tm-say" role="status">Nothing is sent automatically. A draft stays here until you close this file.</p><textarea class="tm-selectable" id="tm-fallback" readonly hidden aria-label="Note to copy"></textarea></div>',ctx,back);
-   const memo=draft[num+'-'+letter]||(draft[num+'-'+letter]={body:'',only:false});
+   clipId=memoId;voiceLabel=prefix;voiceLabels.set(clipId,prefix);showVoice();if(voiceNotes.has(clipId))get('voice').open=true;
+   const memo=draft[memoId]||(draft[memoId]={body:'',only:false});
    get('note').value=memo.body;get('sender').value=signature;get('only').checked=memo.only;
    const fill=()=>{
     memo.body=get('note').value;memo.only=get('only').checked;signature=get('sender').value;
     message=[prefix,memo.body.trim(),signature.trim(),memo.only?'Please keep this between us.':''].filter(Boolean).join('\n\n');
-    get('wa').href='https://wa.me/?text='+encodeURIComponent(prefix.split(' · ').slice(0,2).join(' · ')+'\n');
+    get('wa').href='https://wa.me/?text='+encodeURIComponent((s?(db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+(Number(marker)?', number '+Number(marker):'')+(marker==='case'?', question':'')):db.ui[7])+'\n');
     if(db.web&&db.web.reply){
      if(!get('email')){
       const button=document.createElement('a');button.id='tm-email';button.className='tm-wa';button.textContent=db.ui[12];get('wa').after(button);
      }
      get('email').href='mailto:'+db.web.reply+'?subject='+encodeURIComponent(prefix)+'&body='+encodeURIComponent(message);
-     qs('.tm-quiet').textContent=db.ui[13];
+     get('wa').parentElement.previousElementSibling.textContent=db.ui[13];
     }
     get('fallback').value=message;get('fallback').hidden=true;
     get('say').textContent=message.length>1200?'For a longer message, use Copy note or Save as text.':'Nothing is sent automatically. A draft stays here until you close this file.'
@@ -566,6 +816,8 @@ function mountAlbum(root,db,images,inside) {
   const [k,arg='']=el.dataset.do.split(':');
   if(k==='play'){if(timer)pause();else if(current){if(userBox||view!=='auto'){userBox=null;view='auto'} run()}return}
   pause();
+  if(k==='mic'){micAction(arg);return}
+  if(!priv&&articleActions(k,arg,el))return;
   if(k==='view'){view=arg;userBox=null;draw()}
   else if(k==='centre'){view='auto';userBox=null;draw()}
   else if(k==='in'||k==='out')bounds(k==='in'?.64:1.56);
@@ -650,21 +902,21 @@ function mountAlbum(root,db,images,inside) {
   let sel=item(db.start),pick=0,zone='all',scope='place',bag=byTown[sel.p],runTimer=null,playing=false;
   let wanted=new Set(),win=0,shown=true,wide=false,freeFrame=null,middle=null,treeModel=null,centreTree=true;
   const nodeMaps=new Map(),tiny=()=>window.innerWidth<=730,clip=(x,a,b)=>Math.max(a,Math.min(b,x));
-  const otherGuide=priv?'':str('album','Stories')+str('pictures','Photos')+(db.web?str('film','Film','k-film','Watch the family film · 2 min 49 sec'):'')+str('feedback',db.ui[17],'k-contact',db.ui[18]);
-  const tabbar='<nav class="k-switch" aria-label="Family album">'+str('main','Map &amp; tree')+str('full','Full tree','ft-go')+(!priv?str('questions','Questions'):'')+str('tour','Tour')+otherGuide+'</nav>';
+  const otherGuide=priv?'':str('album','Stories')+str('pictures','Photos')+str('research','Research')+str('tour','Tour')+(db.web?str('film','Film','k-film','Watch the family film · 3 min 31 sec'):'')+str('feedback',db.ui[17],'k-contact',db.ui[18]);
+  const tabbar='<nav class="k-switch" aria-label="Family album">'+str('main','Map &amp; tree')+str('full','Full tree','ft-go')+(!priv?str('find','Find me')+str('questions','Questions'):str('tour','Tour'))+otherGuide+'</nav>';
   const led=(txt,id,opts,descr)=>'<label class="k-dropdown"><span>'+txt+'</span><select id="ka-'+id+'" aria-label="'+descr+'">'+opts+'</select></label>';
   const detail='<div id="ka-detail"></div>';
   const mapzone='<section class="k-side"><div class="k-controls">'+led('Place','pin',ls(towns,k=>as(k,loc(k)+(byTown[k].length>1?' · '+byTown[k].length:''))),'Choose a place')+
     '<div class="k-mapviews">'+ls(Object.entries({all:'All',gb:'Britain',ldn:'London',world:'World'}),([k,v])=>str('map:'+k,v,'','Map · '+guide[k]))+'</div></div>'+
     '<div class="k-map" id="ka-map"><div id="ka-plot"></div><div class="k-toolbar">'+str('zoom:in','+','','Zoom map in')+str('zoom:out','−','','Zoom map out')+str('map:all','⌂','','Fit all places')+'</div></div></section>';
   const treezone='<section class="k-side k-names"><div class="k-controls">'+led('Person','name',as('','Family at this place')+ls(byname,n=>as(n.id,n.n+(byPerson(n.id).length?' · '+byPerson(n.id).length:''))),'Choose someone in the tree')+
-    '<div class="k-mapviews">'+str('wide','Show all','','Show everyone alongside the map')+'</div></div>'+
+    '<div class="k-mapviews">'+str('lives','Lifetimes','','See lifetimes and dated records')+str('wide','Show all','','Show everyone alongside the map')+'</div></div>'+
     '<div class="k-tree" id="ka-tree" tabindex="0" role="region" aria-label="Family tree. Select a person to see their places."><div id="ka-graph"></div></div></section>';
   const timeline='<div class="k-dates"><div class="k-period"><button type="button" data-kin="tick" id="ka-play" title="Play through the years" aria-label="Play through the years">▶</button><span id="ka-when"></span></div>'+
     '<div class="k-axis" id="ka-axis"><div id="ka-bands"></div><input type="range" id="ka-range" min="1799" max="2026" step="1" aria-label="Move to the nearest family event"><div class="k-years">'+ls([1799,1825,1850,1875,1900,1925,1950,1975,2000,2026],(y,i)=>'<span style="left:'+((y-1799)*100/227)+'%">'+y+'</span>')+'</div></div>'+
     '<div class="k-arrows">'+str('event:prev','‹','','Previous event by date')+str('event:next','›','','Next event by date')+'</div></div>';
-  const content='<div class="k-view">'+timeline+'<div class="k-atlas">'+mapzone+treezone+'</div><div id="ka-tabs"></div>'+detail+'<div class="k-key"><span><b></b>Selected</span><span><b></b>Also linked</span><span><b></b>Other places</span><span class="k-lkey">Dotted line or TBC · family link or detail to check</span></div>'+
-    '<div class="k-family-help"><p>Choose a dot for everyone connected with the place. Choose a name to see that person’s places. The dates beside each highlighted name belong to these entries. You can move through the years above.</p><p>When the dots would overlap, a fine line points to the place. The map marks a town, district, or wider area. A letter, photograph, or family recollection can connect someone to a place they never visited.</p></div></div>';
+  const content='<div class="k-view">'+timeline+'<div class="k-atlas">'+mapzone+treezone+'</div><div id="ka-life" hidden></div><div id="ka-tabs"></div>'+detail+'<div class="k-key"><span><b></b>Selected</span><span><b></b>Also linked</span><span><b></b>Other places</span><span class="k-lkey">Dotted line or TBC · family link or detail to check</span></div>'+
+    '<div class="k-family-help"><p>Choose a dot for everyone connected with the place. Choose a name to see that person’s places. The dates beside each highlighted name belong to these entries. You can move through the years above.</p><p>When the dots would overlap, a fine line points to the place. A halo means a wider area. A hollow dot means every entry there has a detail to check. A letter, photograph, or family recollection can connect someone to a place they never visited.</p></div></div>';
   const nav=qs('.tm-top');nav.insertAdjacentHTML('beforeend',tabbar);
   nav.insertAdjacentHTML('afterend',content);
   const controls={map:pf('map'),plot:pf('plot'),tree:pf('tree'),graph:pf('graph'),dates:pf('bands'),slider:pf('range'),axis:pf('axis'),pin:pf('pin'),name:pf('name'),when:pf('when'),detail:pf('detail'),list:pf('tabs'),play:pf('play')};
@@ -678,30 +930,31 @@ function mountAlbum(root,db,images,inside) {
    else requestAnimationFrame(()=>draw())
   }
   function idset(list){return new Set(list.flatMap(e=>e.w))}
-  function showPlace(k,id=null,fit=true){
-   stop();pick=0;scope='place';bag=byTown[k]||[];
+  function showPlace(k,id=null,fit=true,atYear=null){
+   stop();yearMark=life?atYear:null;pick=0;scope='place';bag=byTown[k]||[];
    if(!bag.length)return;
-   sel=bag.find(e=>e.id===id)||bag[0];centreTree=true;
+   if(life&&atYear==null&&!id&&bag.some(e=>matchesYear(e,sel.y)))yearMark=sel.y;
+   sel=bag.find(e=>e.id===id)||(life&&yearMark!=null&&bag.find(e=>matchesYear(e,yearNow())))||bag[0];centreTree=true;
    if(fit&&(!inScope(sel.p)||freeFrame)){freeFrame=null;zone='all'}
    render()
   }
   function showPerson(n){
-   stop();pick=+n;scope='person';bag=byPerson(pick);
+   stop();yearMark=null;pick=+n;scope='person';bag=byPerson(pick);
    if(bag.length&&!bag.includes(sel))sel=bag.reduce((p,b)=>Math.abs(b.y-sel.y)<Math.abs(p.y-sel.y)?b:p);
    centreTree=true;freeFrame=null;zone='all';render()
   }
-  function onEvent(id,auto=false){
-   if(!auto)stop();
+  function onEvent(id,auto=false,atYear=null){
+   if(!auto)stop();yearMark=life?atYear:null;
    let e=item(+id);if(!e)return;
    if(!bag.includes(e)||auto){pick=0;bag=byTown[e.p];scope='place'}
    sel=e;centreTree=true;if(!inScope(e.p)||freeFrame){zone='all';freeFrame=null}render()
   }
   function gotoYear(value){
    stop();const y=+value;
-   const near=E.filter(e=>!e.untimed&&e.y===y);let z=near.find(e=>bag.includes(e))||near[0]||E.find(e=>y>=e.span[0]&&y<=e.span[1]);
-   if(!z)z=E.reduce((x,e)=>Math.abs(e.y-y)<Math.abs(x.y-y)?e:x);
+   const near=E.filter(e=>!e.untimed&&e.y===y);let z=(life&&matchesYear(sel,y)?sel:null)||near.find(e=>bag.includes(e))||near[0]||E.find(e=>y>=e.span[0]&&y<=e.span[1]);
+   if(!z)z=E.filter(e=>!e.untimed).reduce((x,e)=>Math.min(...e.span.map(t=>Math.abs(t-y)))<Math.min(...x.span.map(t=>Math.abs(t-y)))?e:x);
    if(pick&&!bag.includes(z))pick=0;
-   onEvent(z.id)
+   onEvent(z.id,false,y)
   }
   function start(){
    if(playing){stop();return}
@@ -720,6 +973,10 @@ function mountAlbum(root,db,images,inside) {
    s.style.setProperty('--pc',posx(sel.y)+'%');
    controls.when.textContent=now&&sel.untimed?"Undated":now?(sel.span[1]===sel.span[0]?sel.y:(sel.approx?'c. ':'')+sel.span.join('–')):'—';
    controls.when.classList.toggle('long',!!now&&(sel.untimed||sel.span[1]!==sel.span[0]));
+   if(life){
+    const y=yearNow();s.value=y;s.classList.remove('unplaced');s.setAttribute('aria-valuetext',String(y));
+    s.style.setProperty('--pc',posx(y)+'%');controls.when.textContent=y;controls.when.classList.remove('long')
+   }
    qs('[data-kin="event:prev"]').disabled=!!now&&sel.id===1;
    qs('[data-kin="event:next"]').disabled=!!now&&sel.id===E.length
   }
@@ -737,7 +994,7 @@ function mountAlbum(root,db,images,inside) {
     [cut+2,0,W-cut-2,h1,'ldn',stops.filter(k=>marea(k)==='ldn')],
     [cut+2,h1+2,W-cut-2,H-h1-2,'world',stops.filter(k=>!['gb','ldn'].includes(marea(k)))]
    ]:[[0,0,W,H,zone,stops.filter(inScope)]];
-   const selected=bag.length?sel.p:null;const lit=new Set(bag.map(e=>e.p));
+   const selected=bag.length?sel.p:null;const lit=new Set((life?yearEntries(yearNow()):bag).map(e=>e.p));
    const dot=(x,y,r,fill,rest='')=>'<circle cx="'+trim(x)+'" cy="'+trim(y)+'" r="'+r+'" fill="'+fill+'" '+rest+'/>';
    let joined='';
    for(let [left,top,w,h,m,keys]of panes){
@@ -784,9 +1041,9 @@ function mountAlbum(root,db,images,inside) {
     for(const o of preferred){
      let {x,y,k}=o;x=trim(x);y=trim(y);
      const here=k===selected,rel=lit.has(k),count=byTown[k].length;
-     let col=here?'#a64222':rel?'#c48a33':'#21645a',size=here?r+2:rel?r+1:r;
+     let col=here?'#a64222':rel?'#c48a33':life?'#78918b':'#21645a',size=here?r+2:rel?r+1:r;
      const pending=byTown[k].every(e=>e.q);
-     const label=loc(k)+' · '+count+' '+(count===1?'entry':'entries');
+     const label=loc(k)+' · '+count+' '+(count===1?'entry':'entries')+(P[k].area?' · approximate area':'')+(pending?' · TBC':'');
      let symbol=P[k].area?dot(x,y,size+5,col,'opacity=".15"'):'';
      if(here)symbol+=dot(x,y,size+3,'none','stroke="'+col+'" stroke-width="1.6"');
      symbol+=dot(x,y,size,col,'stroke="#fffdf5" stroke-width="1.4"');
@@ -933,8 +1190,8 @@ function mountAlbum(root,db,images,inside) {
     if(rows.length){
      const first=rows[0].span[0],last=rows.at(-1).span[1];
      when=rows.length===1?String(fmt(rows[0])):year.length===1?String(year[0]):year.length===2?year.join(' · '):year[0]+' … '+year.at(-1);
-     if(rows.includes(sel)&&rows.length>2)when=fmt(sel)+' · '+(rows.length-1)+' more';
-     if(rows.some(e=>e.untimed)&&rows.length>1)when=(rows.includes(sel)?fmt(sel):fmt(rows[0]))+' · '+(rows.length-1)+' more';
+     if(rows.includes(sel)&&rows.length>2)when=fmt(sel)+' +'+(rows.length-1);
+     if(rows.some(e=>e.untimed)&&rows.length>1)when=(rows.includes(sel)?fmt(sel):fmt(rows[0]))+' +'+(rows.length-1);
      if(pick===i&&!rows.includes(sel))when=''
     }
     const cond=on&&bag.length&&n.id!==pick&&sel.q;
@@ -942,7 +1199,7 @@ function mountAlbum(root,db,images,inside) {
     const f=nText[0],sur=nText.length>1?nText.at(-1):'';
     const tx=nText.length>2&&nodeW>=130&&n.n.length<24?nText.slice(0,-1).join(' '):f;
     const short=nodeW<94&&tx.length>10?tx.slice(0,9)+'…':tx;
-    const mark=on&&sel.q&&rows.includes(sel)?' ?':'';
+    const mark=nodeW>100&&on&&sel.q&&rows.includes(sel)?' ?':'';
     const stamp=when?'<small>'+es(when)+mark+'</small>':'';
     const tip=n.n+(rows.length?' · '+rows.map(e=>age(e)+' · '+loc(e.p)).join(' / '):n.b?' · '+n.b:'')+(n.q?' · Parent link TBC':'');
     return '<button type="button" data-kin="who:'+i+'" data-id="'+i+'" title="'+es(tip)+'" aria-label="'+es(tip)+'" aria-pressed="'+(pick===i)+'" class="k-node '+(on?'k-hit':also?'k-related':'')+(nodeW<102?' k-tight':'')+'" style="left:'+trim(x-nodeW/2)+'px;top:'+trim(y)+'px;width:'+nodeW+'px;height:'+nh+'px">'+
@@ -976,10 +1233,15 @@ function mountAlbum(root,db,images,inside) {
     const info=pick?'':(near.length===1?'1 person':near.length+' people')+' · ';
     const stamp=n<2?'':info+n+' entries';
     return '<div class="k-placehead"><div><h2>'+es(title)+'</h2>'+(stamp?'<small>'+es(stamp)+'</small>':'')+'</div>'+
-     '<div class="k-chips">'+ls(bag,e=>'<button type="button" data-kin="at:'+e.id+'" aria-label="'+es(age(e)+' · '+loc(e.p)+' · '+e.h)+'" title="'+es(e.h)+'" aria-current="'+(sel.id===e.id)+'"><b>'+es(e.d.length<14?e.d:e.y)+(e.q?' ?':'')+'</b><span>'+es(pick?loc(e.p):e.k)+'</span></button>')+'</div>'+
+     '<div class="k-chips">'+ls(bag,e=>'<button type="button" data-kin="at:'+e.id+'" aria-label="'+es(age(e)+' · '+loc(e.p)+' · '+e.h)+'" title="'+es(e.h)+'" aria-current="'+(sel.id===e.id)+'"><b>'+es(e.d.length<14?e.d:e.untimed?'Undated':e.span[0]!==e.span[1]?((e.approx?'c. ':'')+e.span[0]+'–'+String(e.span[1]).slice(-2)):e.y)+(e.q?' ?':'')+'</b><span>'+es(pick?loc(e.p):e.k)+'</span></button>')+'</div>'+
      (n>1?'<div class="k-step">'+str('cross:back','‹','','Previous related entry')+str('cross:next','›','','Next related entry')+'</div>':'')+'</div>'
    }
    controls.list.innerHTML=displayGroup();
+   const walk=!!bag.length&&db.road.some(r=>item(r[5])?.p===sel.p);
+   const intro=pick?str('from:'+pick,'Four branches','tm-text')+str('relate:'+pick,'How are we related?','tm-text'):
+    walk?str('research:walk',es(db.roadTitle),'tm-text')+str('case:'+db.newStories[0],'Compare the garden slides','tm-text'):'';
+   const when=life?str('lifemode:place','People at this place','tm-text'):'';
+   if(intro||when)controls.list.insertAdjacentHTML('beforeend','<div class="fp-shortcut">'+intro+when+'</div>');
    const cur=qs('.k-chips [aria-current="true"]');
    if(cur){const o=cur.parentNode;o.scrollLeft=cur.offsetLeft-(o.clientWidth-cur.offsetWidth)/2}
    let record='';
@@ -995,7 +1257,7 @@ function mountAlbum(root,db,images,inside) {
     const image=priv?picture(i):action('pic:'+i+'~'+(s.find(n=>S[n-1].pics.includes(i))||start),'<img data-photo="'+images[i]+'" alt="'+es(docTitle(i))+'">','tm-art','Enlarge '+docTitle(i));
     record='<article class="k-fact"><div class="k-thumb">'+image+'</div><div class="k-text"><div class="tm-label">'+es(label)+'</div><h2>'+es(h)+'</h2><p>'+es(b)+'</p>'+
      '<div class="k-links">'+news+ls(s.slice(1),a=>stbtn(a,sn(a)))+'</div></div><div class="k-source"><h3>Where this comes from</h3><p>'+es(source)+'</p>'+
-     '<div class="k-links">'+literal+via+add+'</div></div></article>'+
+     '<div class="k-links">'+literal+via+add+((db.townOrigins?.[sel.p]||P[sel.p].aliases)?'<details class="fp-precision"><summary>About this pin</summary><p>'+es(db.townOrigins?.[sel.p]||'The marker gives a place connected with the story.')+'</p>'+(P[sel.p].aliases?'<small>Other search terms · '+es(P[sel.p].aliases)+'</small>':'')+'</details>':'')+'</div></div></article>'+
      '<div class="k-members">'+sortedMarks+(pick?str('place:'+mapDot,'All at '+es(loc(mapDot))+' ›','tm-text'):'')+'</div>';
     emit(label+'. '+h+'. '+peopleNames(sel.w)+'. '+source)
    }else{
@@ -1015,7 +1277,7 @@ function mountAlbum(root,db,images,inside) {
   function render(){
    if(!shown||pane)return;
    controls.pin.value=bag.length?sel.p:'';controls.name.value=pick?String(pick):'';
-   drawDates();paintMap();paintTree();drawInfo()
+   drawDates();paintMap();paintTree();drawInfo();drawLife()
   }
   function resizeMap(){cancelAnimationFrame(win);win=requestAnimationFrame(()=>{if(shown&&!pane&&shell.isConnected){paintMap();paintTree()}})}
   function resumeAt(n){showMode(true);showPlace(item(+n).p,+n);nav.scrollIntoView({block:'start'})}
@@ -1044,11 +1306,13 @@ function mountAlbum(root,db,images,inside) {
     return
    }
    const [what,arg]=el.dataset.kin.split(':');if(what!=='tick')stop();
+   if(whoCommands(what,arg)||lifeCommands(what,arg)||researchCommands(what,arg))return;
    if(what==='map'){zone=arg;freeFrame=null;paintMap()}
+   if(what==='cleartrace'){pathOther=0;treeSelect(spot,true);return}
    if(what==='main'||what==='mapfrom'){
     let prior=pane==='full'?spot:0;showMode(true);if(prior&&byPerson(prior).length)showPerson(prior);nav.scrollIntoView({block:'start'})
    }
-   if(what==='full')openFull();
+   if(what==='full')openFull(pane==='find'?anchor:0);
    if(what==='member')openFull(+arg);
    if(what==='ft')fullAction(arg);
    if(what==='ftplace')resumeAt(+arg);
@@ -1071,6 +1335,7 @@ function mountAlbum(root,db,images,inside) {
    if(what==='film'&&db.web){pause();book('film','')}
   }
   function press(ev){
+   if(pane==='find'&&ev.target.matches('svg [data-kin],svg [data-kin] *')&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();operate(ev);return}
    if(!shown||pane||ev.target.closest('input,textarea,select,dialog,a,button'))return;
    const key=ev.key;
    if((key==='Enter'||key===' ')&&leaf(ev)){ev.preventDefault();operate(ev);return}
@@ -1097,10 +1362,11 @@ function mountAlbum(root,db,images,inside) {
   function setPane(mode){
    pane=mode;shell.classList.toggle('k-special',!!mode);
    for(const btn of nav.querySelectorAll('[data-kin]')){
-    if(['main','tour','full','questions'].includes(btn.dataset.kin))btn.setAttribute('aria-pressed',String(btn.dataset.kin===(mode||(shown?'main':'tour'))))
+    if(['main','tour','full','questions','find','research'].includes(btn.dataset.kin))btn.setAttribute('aria-pressed',String(btn.dataset.kin===(mode||(shown?'main':'tour'))))
    }
    if(getFt('whole'))getFt('whole').hidden=mode!=='full';
    if(getFt('questions'))getFt('questions').hidden=mode!=='questions';
+   for(const id of ['find','research'])if(fst(id))fst(id).hidden=mode!==id;
    if(mode){stop();pause();nav.scrollIntoView({block:'start'})}
   }
   const nodeWidth=176,nodeHeight=86,stepY=206;
@@ -1166,6 +1432,7 @@ function mountAlbum(root,db,images,inside) {
     '<div class="ft-zooms">'+str('ft:back','‹','ft-back','Previous person')+str('ft:out','−','','Zoom tree out')+'<span id="ft-z"></span>'+str('ft:in','+','','Zoom tree in')+str('ft:fit','Fit all')+str('ft:centre','Centre')+str('ft:collapse','Tree only')+'</div></div>'+
     '<div id="ft-stage">'+
      '<div class="ft-left"><div id="ft-desk" tabindex="0" role="region" aria-label="All '+people.length+' people. Drag the chart or use the arrow keys. Select a name to read about the person."><div id="ft-paper">'+inkTree()+'</div></div>'+
+     '<div id="ft-rail" aria-label="People close to the selection"></div>'+
      '<div class="ft-caption"><div class="ft-mini" id="ft-mini" title="Jump to part of the tree"><svg viewBox="0 0 '+naturalW+' '+naturalH+'" preserveAspectRatio="none" aria-hidden="true">'+ls(people,r=>'<rect x="'+(r.tx-90)+'" y="'+coord(r.id).y+'" width="179" height="95" rx="15" fill="#75a497"/>')+'<rect id="ft-focusmark" width="180" height="102" fill="#b14921"/><rect id="ft-pos" stroke="#18493f" stroke-width="38" fill="#c38932" fill-opacity=".14"/></svg></div><span><b>'+people.length+' people</b> · '+(1+Math.max(...people.map(r=>r.l)))+' generations<br>Drag to move. Select any name.</span><span class="ft-key"><i></i> To check <i></i> Other ties</span></div></div>'+
      '<aside id="ft-info" aria-label="About the person"></aside></div>'+
      '<div class="ft-summary"><p>Partners are joined side by side. Lines down lead to children. Broken lines or ‘TBC’ mark details to check. A blue dotted line shows a family role, such as an aunt whose side we haven’t established. The order across the page isn’t birth order.</p>'+
@@ -1174,14 +1441,22 @@ function mountAlbum(root,db,images,inside) {
    const desk=getFt('desk'),paper=getFt('paper'),find=getFt('query'),list=getFt('picklist');
    const paneW=()=>desk.clientWidth||644,paneH=()=>desk.clientHeight||420;
    const zoomFit=()=>Math.min(paneW()/naturalW,paneH()/naturalH,1);
-   const visibleZoom=()=>paneW()<450?.79:paneW()<700?.86:.98;
-   let x=0,y=0,z=visibleZoom(),fit=false;
+   const visibleZoom=()=>paneW()<470?.53:paneW()<700?.69:.87;
+   let x=0,y=0,z=0,fit=false,hasMoved=false;
    viewbox=(cmd,i,extra)=>{
+    if(cmd==='zoom'||cmd==='pan'||cmd==='mini')hasMoved=true;else if(cmd==='fit'||cmd==='centre'||z<.39)hasMoved=false;
     if(cmd==='fit'){fit=true;z=zoomFit();x=0;y=0}
     if(cmd==='centre'||cmd==='follow'){
      let t=coord(i);fit=false;
-     if(cmd==='centre'||z<.62)z=visibleZoom();
-     x=paneW()/2-z*t.x;y=paneH()*.52-z*(t.y+nodeHeight/2)
+     if(cmd==='centre'||z<.39)z=visibleZoom();
+     if(paneW()>590&&(cmd==='centre'||!hasMoved)){
+      const focus=pathOther?pathTo(i,new Set([pathOther])):[i,...rm[i].pa,...rm[i].mates];
+      const xx=focus.map(id=>coord(id).x),yy=focus.map(id=>coord(id).y+nodeHeight/2);
+      const l=Math.min(...xx),r=Math.max(...xx),lo=Math.min(...yy),hi=Math.max(...yy);
+      const fitZ=Math.min(visibleZoom(),(paneW()-28)/(r-l+nodeWidth),(paneH()-36)/(hi-lo+nodeHeight));
+      if(fitZ>=.52){z=fitZ;t={x:(l+r)/2,y:(hi+lo-nodeHeight)/2}}
+     }
+     x=paneW()/2-z*t.x;y=paneH()*.5-z*(t.y+nodeHeight/2)
     }
     if(cmd==='resize'&&fit){z=zoomFit();x=0;y=0}
     if(cmd==='pan'){x+=i;y+=extra;fit=false}
@@ -1259,7 +1534,7 @@ function mountAlbum(root,db,images,inside) {
   function openFull(i){
    if(!getFt('whole'))treeMount();
    if(pane!=='full')setPane('full');
-   treeSelect(+i||pick||lastTree||1)
+   treeSelect(+i||pick||lastTree||mine||1)
   }
   function treeSelect(i,back=false,stay=false){
    const r=rm[i];if(!r)return;
@@ -1268,6 +1543,7 @@ function mountAlbum(root,db,images,inside) {
    spot=lastTree=i;
    if(pathOther===spot)pathOther=0;
    const route=pathOther?pathTo(spot,new Set([pathOther])):[i];
+   familyRail(i,route);
    const seen=new Set(route),ties=new Set([...adj(i),...related(r)]);
    getFt('query').value='';getFt('picklist').hidden=true;
    getFt('query').setAttribute('aria-expanded','false');getFt('name').value=i;
@@ -1291,10 +1567,10 @@ function mountAlbum(root,db,images,inside) {
    let links=arr=>ls(arr,k=>keyBtn(k,'','ft-kin')+'<span>'+es(linkKind(i,k))+'</span>');
    let relatives=[...new Set([...r.pa,...r.mates,...related(r),...r.ch,...extraKin(i).map(t=>t[0])])];
    let stops=byPerson(i),all=r.books;
-   const path=pathOther?(route.length>1?'<ol class="ft-chain">'+ls(route,(k,n)=>'<li>'+(n?'<small>'+es(linkKind(route[n-1],k))+'</small>':'')+keyBtn(k)+'</li>')+'</ol>':'<p>There’s a gap between these two parts of the tree.</p>'):'';
+   const path=pathOther?detailsPath(route,true):'';
    const compare='<div class="ft-compare"><label for="ft-trace">How is '+es(r.n)+' connected to…</label><select id="ft-trace">'+selectNames('Choose someone',i)+'</select>'+path+'</div>';
-   const photos=r.photo||r.pictures[0]||'';
-   const icon=photos?'<div class="ft-portrait">'+picture(photos)+'</div>':'';
+   const photos=db.portraits[i]?.[0]||'';
+   const icon=photos?'<div class="ft-portrait">'+photoLink(photos,entryPic(photos)?.id)+'</div>':'';
    const topics=(db.topics||[]).filter(t=>t.p.includes(i));
    const calls=priv?'':'<div class="tm-wrap">'+action('note:p'+i,'Add a memory or correction','tm-deep')+shareLink('p'+i,'Copy link')+'</div>';
    const details=(heading,items,fn,limit)=>items.length?'<h4>'+heading+'</h4>'+ls(items.slice(0,limit),fn)+(items.length>limit?'<details><summary>Show '+(items.length-limit)+' more</summary>'+ls(items.slice(limit),fn)+'</details>':''):'';
@@ -1304,6 +1580,8 @@ function mountAlbum(root,db,images,inside) {
     (r.full!==r.n&&r.full!=='?'?'<div class="ft-full">'+es(r.full)+'</div>':'')+
     (r.b?'<span class="ft-year">'+es(r.b)+'</span>':'')+'<p>'+es(r.about)+'</p></div>'+
     (r.source?'<div class="ft-proof">Source · '+es(r.source)+'</div>':'')+
+    '<div class="fp-viewrow">'+str('from:'+i,'Four branches','tm-text')+str('relate:'+i,'How are we related?','tm-text')+
+    (db.cited[i].length||db.papers[i].length?refFor(i,'Sources and papers'):'')+(db.caseLinks[i]?str('case:'+db.caseLinks[i],'Open question','tm-text'):'')+(db.reading[i]?stbtn(db.reading[i],S[db.reading[i]-1].title):'')+'</div>'+
     (relatives.length?'<div class="ft-family">'+links(relatives)+'</div>':'')+
     (r.q?'<p class="ft-proof">TBC marks a connection still to check.</p>':'')+
     compare+
@@ -1311,7 +1589,7 @@ function mountAlbum(root,db,images,inside) {
     details('Places',stops,e=>str('ftplace:'+e.id,'<b>'+es(loc(e.p))+'</b> · '+es(age(e))+'<small>'+es(e.h)+'</small>','ft-stop'),3)+
     (priv?'':details('Questions for the family',topics,t=>str('qa:'+t.id,es(t.t),'tm-text'),3))+calls;
    getFt('trace').value=pathOther||'';
-   getFt('trace').onchange=e=>{pathOther=+e.target.value;treeSelect(i,true,true);getFt('trace').focus({preventScroll:true})};
+   getFt('trace').onchange=e=>{pathOther=+e.target.value;treeSelect(i,true,true);getFt('trace').focus({preventScroll:true});showConnection()};
    aside.scrollTop=stay?old:0;
    if(!stay){
     getFt('desk').scrollLeft=0;getFt('desk').scrollTop=0;
@@ -1371,6 +1649,7 @@ function mountAlbum(root,db,images,inside) {
    241:'4A',242:'91B',243:'91A',244:'89A',246:'5C',247:'121C',248:'99D',249:'90A',250:'143B',
    251:'63A',252:'63B',253:'140A',254:'101A',255:'7A',256:'64C',257:'103B',258:'11B',259:'14B',260:'6A'
   };
+  Object.assign(qImages,db.photoQuestions||{});
   function qPhotoButton(n){
    if(!qImages[n])return '';
    return str('qa:photo-'+n,'View picture '+qImages[n],'qa-illustration').replace('data-kin=','aria-expanded="false" aria-controls="ft-image'+n+'" data-kin=')+'<div hidden id="ft-image'+n+'" class="qa-print"></div>'
@@ -1450,7 +1729,7 @@ function mountAlbum(root,db,images,inside) {
    const n=qNumber(t,i),sel=qImages[n];q=qWording(t,i);if(!q)return false;
    if(qPictures&&!sel)return false;
    if(qSkip&&(qAnswers.get(n)||'').trim())return false;
-   const hay=norm([t.t,q,qPrint(n),sel||'',...t.p.map(k=>rm[k].n),...t.p.map(k=>rm[k].search)].join(' '));
+   const hay=norm([t.t,q,qPrint(n),...(t.s||[]).map(storyPlaces),sel||'',...t.p.map(k=>rm[k].n),...t.p.map(k=>rm[k].search)].join(' '));
    return words.every(w=>hay.includes(w))
   }
   function qSide(){
@@ -1572,6 +1851,543 @@ function mountAlbum(root,db,images,inside) {
    openQuestions(arg)
   }
 
+
+  // The choice of a reader is separate from the person currently on the map.
+  // Remembering a number is optional. The invitation never goes into storage.
+  const homeKey='family-album:starting-person:v1';
+  function rememberedStart(){
+   try{const n=Number(localStorage.getItem(homeKey));return rm[n]?n:0}catch{return 0}
+  }
+  let mine=rememberedStart(), anchor=mine||1, findMode='branch', other=0;
+  const uniq=arr=>[...new Set(arr)];
+  const fst=id=>qs('#family-'+id);
+  const chosenStart=()=>rememberedStart()===anchor;
+  const famPage='<section class="fp" id="family-find" aria-label="Find my family" hidden></section><section class="fp" id="family-research" aria-label="Family research" hidden></section>';
+  nav.insertAdjacentHTML('afterend',famPage);
+  function onoff(markup,pressed){return markup.replace('<button ','<button aria-pressed="'+String(!!pressed)+'" ')}
+  function chip(command,text,active){return onoff(str(command,es(text),'fp-chip'),active)}
+  function cue(n){return n.n+(n.b?' · '+n.b:'')}
+  function resultNames(filter){
+   const s=norm(filter),terms=s.split(' ').filter(Boolean);
+   const rank=d=>[d.n,d.full].some(n=>norm(n)===s)?0:norm(d.n).startsWith(s)?1:norm(d.n).split(' ').includes(terms[0])?2:3;
+   return byname.filter(d=>terms.every(w=>norm([d.n,d.full,d.search].join(' ')).split(' ').some(k=>k.startsWith(w)))).sort((a,b)=>rank(a)-rank(b))
+  }
+  function proofOf(id,preferred=0){
+   const r=rm[id],fav=db.quick?.[id],scope=preferred?[preferred]:r.books;
+   if(fav&&!preferred)return fav;
+   const best=scope.find(n=>db.albumSources[n]?.length&&S[n-1].pics.length)||scope.find(n=>S[n-1].pics.length);
+   return best?[S[best-1].pics[0],best]:null
+  }
+  function personPhoto(i){
+   const r=rm[i],k=db.portraits?.[i]?.[0],label=r.n.split(' ').filter(x=>x).slice(0,2).map(n=>n[0]).join('');
+   if(!k)return '<span class="fp-monogram" aria-hidden="true">'+es(label)+'</span>';
+   return '<img class="fp-face" alt="" data-photo="'+images[k]+'">'
+  }
+  const proofButton=(id,txt='')=>{
+   const pair=proofOf(id);if(!pair)return keyBtn(id,'On the tree');
+   return action('pic:'+pair[0]+'~'+pair[1],es(txt||docTitle(pair[0])),'tm-text')
+  };
+
+  const rememberedFourth=i=>db.seats?.[i];
+  function orderedParents(i){
+   if(!i)return [0,0];
+   const parents=[...rm[i].pa],slots=[0,0];
+   for(const p of parents){let n=rm[p].sex==='F'?1:0;if(slots[n])n=1-n;slots[n]=p}
+   return slots
+  }
+  function branchHTML(i){
+   const ps=orderedParents(i),gp=ps.flatMap(orderedParents);
+   // An independently remembered grandparent does not establish the missing parent link.
+   let memory=rememberedFourth(i);
+   if(memory&&!gp.includes(memory)&&!gp[2]){[gp[2],gp[3]]=[gp[3],memory];memory=3}else memory=-1;
+   const gap=(txt,who)=>'<div class="fp-hole"><span>'+es(txt)+'</span>'+action('note:p'+who,'Add a name','tm-text')+'</div>';
+   const tile=(person,txt,k=-1)=>{
+    if(!person)return gap(txt,ps[Math.floor(k/2)]||i);
+    const r=rm[person],uncertain=(k>=0?rm[ps[Math.floor(k/2)]]?.ties.includes(person):rm[i].ties.includes(person));
+    let tag=db.branchLabels?.[i]?.[person]||(k===memory&&k>=0?'Remembered · TBC':uncertain?'Link TBC':txt);
+    const grandparents=k>=0?orderedParents(person):[];
+    const support=grandparents.length?'<div class="fp-older">'+(grandparents.some(Boolean)?ls(grandparents,p=>p?str('from:'+p,es(rm[p].n)+(r.ties.includes(p)?' · TBC':'')):'<span>Name unknown</span>'):'<span>Earlier names unknown</span>')+'</div>':'';
+    const item=k>=0?proofOf(person):null;
+    const main=str(item?'evidence:'+person:'from:'+person,
+      '<small>'+es(tag)+'</small><strong>'+es(r.n)+'</strong>'+(r.b?'<span>'+es(r.b)+'</span>':'')+(item?'<span class="fp-doc">'+(db.quick?.[person]?'View source':'Related picture')+' ↗</span>':''),'fp-tile',
+       item?(db.quick?.[person]?'View source for ':'Related picture for ')+r.n:'Start with '+r.n);
+    return support+main+(k>=0?'<div class="fp-under">'+str('from:'+person,'Start here','tm-text')+str('member:'+person,'Tree','tm-text')+'</div>':'')
+   };
+   const half=j=>{
+    const p=ps[j],arr=gp.slice(j*2,j*2+2);
+    return '<div class="fp-side">'+
+     '<div class="fp-pair">'+ls(arr,(g,t)=>'<div class="fp-line fp-c'+(j*2+t)+(j*2+t===memory?' fp-memory':'')+'">'+tile(g,g?rm[g].sex==='F'?'Grandmother':rm[g].sex==='M'?'Grandfather':'Grandparent':'Grandparent unknown',j*2+t)+'</div>')+'</div>'+
+     '<div class="fp-parent">'+(p?tile(p,rm[p].sex==='F'?'Mother':rm[p].sex==='M'?'Father':'Parent'):gap('Parent unknown',i))+'</div></div>'
+   };
+   const label=rm[i];
+   const sibs=uniq([...related(label),...extraKin(i).filter(t=>/^(sister|brother|sibling)$/i.test(t[1])).map(t=>t[0])]);
+   const memoryStory=db.branchStory?.[i];
+   return '<div class="fp-chart" aria-label="Four grandparent branches"><div class="fp-halves">'+half(0)+half(1)+'</div>'+
+    '<div class="fp-subject">'+str('member:'+i,personPhoto(i)+'<span><small>Starting person</small><strong>'+es(label.n)+'</strong></span>','fp-tile')+'</div></div>'+
+    (memoryStory?'<div class="fp-letter">'+picture(memoryStory[3])+'<div><h4>'+es(memoryStory[1])+'</h4><p>'+es(memoryStory[2])+'</p>'+stbtn(memoryStory[0],S[memoryStory[0]-1].title)+'</div></div>':'')+
+    (memory!==-1?'<p class="fp-memo">'+es(rm[gp[memory]].about)+' '+proofButton(gp[memory],'Read the letter')+'</p>':'')+
+    (!gp.some(Boolean)?'<p class="fp-memo">We haven’t established any grandparents here. Try a child, partner, or sibling below, or add a name from your own records.</p>':'')+
+    '<div class="fp-strip">'+(sibs.length?'<div><b>Siblings</b>'+ls(sibs,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+
+    (label.mates.length?'<div><b>Partners</b>'+ls(label.mates,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+
+    (label.ch.length?'<div><b>Children</b>'+ls(label.ch,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+'</div>'
+  }
+  function evidence(id){
+   const p=proofOf(id);
+   if(p)book('pic',p[0]+'~'+p[1]);else openFull(id)
+  }
+  function relationship(a,c){
+   const x=rm[a],y=rm[c],family=F.find(f=>f.p.includes(a)&&f.p.includes(c)),socialRole=social(a,c);
+   const pair=socialRole||linkKind(a,c);
+   let weak=x.ties.includes(c)||y.ties.includes(a)||!!family?.q||(!socialRole&&pair.includes('TBC'));
+   const step=socialRole?'role':family?'pair':x.pa.includes(c)?'up':'down';
+   const common=x.books.filter(n=>y.books.includes(n));
+   const first=common[0],sharedFile=db.papers[a].some(k=>db.papers[c].includes(k))||db.cited[a].some(k=>db.cited[c].includes(k));
+   const text=db.branchRoles?.[a+'-'+c]||(weak?'The family tree marks this connection TBC.':socialRole?'This is how the family describes their connection.':!common.length?(sharedFile?'There are records under both names.':'No story in the album names both people together.'):first&&guideLine(first)?guideLine(first):'Both appear in the same family account.');
+   return {a,c,role:pair.replace(' (TBC)',''),step,weak,first,text,common,level:weak?3:socialRole?2:(!first&&!sharedFile)?1:0}
+  }
+  function relativeWord(route){
+   if(route.length===2)return relationship(...route).role.split(' · ')[0].toLowerCase();
+   const steps=route.slice(1).map((id,j)=>relationship(route[j],id));
+   const role=steps.at(-1)?.role,sex=rm[route.at(-1)].sex,gen=(m,f,n)=>sex==='M'?m:sex==='F'?f:n;
+   const pre=n=>'great-'.repeat(Math.max(0,n));
+   if(/^(sister|brother|sibling)/i.test(role||'')&&steps.slice(0,-1).every(s=>s.step==='up'))return pre(steps.length-2)+gen('uncle','aunt','parent’s sibling');
+   if(steps.some(v=>v.step==='pair'||v.step==='role'))return '';
+   let ups=steps.findIndex(e=>e.step!=='up');if(ups===-1)ups=steps.length;
+   if(steps.slice(ups).some(s=>s.step!=='down'))return '';
+   const down=steps.length-ups;
+   if(!down)return pre(ups-2)+gen('grandfather','grandmother','grandparent');
+   if(!ups)return pre(down-2)+gen('grandson','granddaughter','grandchild');
+   if(ups===1&&down===1)return gen('brother','sister','sibling');
+   if(down===1)return pre(ups-2)+gen('uncle','aunt','parent’s sibling');
+   if(ups===1)return pre(down-2)+gen('nephew','niece','sibling’s child');
+   const dist=Math.min(ups,down)-1,off=Math.abs(ups-down),rank=['','first','second','third','fourth','fifth','sixth','seventh','eighth'][dist]||dist+'th';
+   return rank+' cousin'+(off===0?'':off===1?' once removed':off===2?' twice removed':' '+off+' times removed')
+  }
+  function detailsPath(route,compact=false){
+   if(route.length<2)return '<p>We don’t have a recorded connection between these two people yet.</p>';
+   const steps=route.slice(1).map((v,j)=>relationship(route[j],v)),top=Math.max(...steps.map(z=>z.level)),name=relativeWord(route);
+   const one=(v)=>'<li class="'+(v.level===top&&top?'fp-check':'')+'"><span>'+es(v.role)+(v.weak?' · TBC':'')+'</span>'+keyBtn(v.c)+
+    (v.level===top&&top?'<span class="fp-alert">'+(v.weak?'Check this link':v.step==='role'?'Family account':'Source needed')+'</span>':'')+'</li>';
+   const cards=steps.map(v=>{
+    const items=v.common.slice(0,3),brief=v.level===top&&top;
+    return '<div class="fp-test'+(brief?' fp-check':'')+'"><b>'+es(rm[v.a].n)+' → '+es(rm[v.c].n)+(v.weak?' · TBC':'')+'</b>'+
+      '<p>'+es(v.text)+'</p><div class="tm-wrap">'+ls(items,n=>stbtn(n,S[n-1].title))+
+      action('note:p'+v.c,'Add a source','tm-text')+'</div>'+sharedSources(v.a,v.c)+'</div>'}).join('');
+   const end=rm[route.at(-1)],start=rm[route[0]];
+   const headline=name?'<p class="fp-relationship">'+es(end.n)+(steps.some(t=>t.weak)?' may be ':' is ')+es(start.n)+'’s '+es(name)+(steps.some(t=>t.weak)?' (TBC)':'')+'.</p>':'<p>From '+es(start.n)+' to '+es(end.n)+' · '+steps.length+' connections</p>';
+   const note=top===3?'The highlighted links still need checking.':top===2?'The highlighted link comes directly from a family account.':top===1?'The highlighted links don’t yet have a shared story.':'There’s no TBC link on this route. The sources below may still need checking.';
+   return '<section class="fp-trace'+(compact?' fp-compact':'')+'">'+headline+'<ol class="fp-run"><li><span>Start</span>'+keyBtn(route[0])+'</li>'+ls(steps,one)+'</ol>'+
+    '<p class="fp-sub">'+es(note)+'</p><details class="fp-detail"'+(compact?'':' open')+'><summary>Evidence for each step</summary><p class="fp-sub">Shared stories give context. They don’t always establish a relationship. TBC comes from the family tree.</p>'+cards+'</details></section>'
+  }
+  function branchTools(){
+   return '<div class="fp-actions">'+str('member:'+anchor,'Full tree','fp-dark')+str('atmap:'+anchor,'Places')+
+    str('relate:'+anchor,'How are we related?')+action('note:p'+anchor,'Add a name')+shareLink('b'+anchor,'Copy branch link')+'</div>'
+  }
+  function listResults(input){
+   const el=fst('results'),res=resultNames(input.value);
+   if(!input.value.trim()){el.hidden=true;input.setAttribute('aria-expanded','false');return}
+   el.hidden=false;input.setAttribute('aria-expanded','true');
+   el.innerHTML=ls(res,d=>str('from:'+d.id,'<b>'+es(cue(d))+'</b><span>'+es(d.about.split('. ')[0])+'</span>','fp-option'))||
+    '<div class="fp-none">Try a parent or grandparent, a nickname, or another surname. '+action('note:general','Tell us who’s missing','tm-text')+'</div>';
+   el.scrollTop=0
+  }
+  function openFinder(i,mode='branch',goal=0,search=false){
+   if(rm[i])anchor=Number(i);
+   findMode=mode;
+   if(goal&&rm[goal]&&+goal!==anchor)other=+goal;
+   if(other===anchor)other=0;
+   const already=pane==='find';if(!already)setPane('find');
+   const picker='<label for="family-query">Look for yourself, a parent, or a grandparent</label><div class="fp-search"><input type="search" autocomplete="off" id="family-query" placeholder="First name, nickname, or surname" aria-expanded="false" aria-controls="family-results"><div id="family-results" hidden></div></div>';
+   const opts='<select id="family-names" aria-label="Starting person">'+selectNames()+'</select>';
+   const label=rm[anchor];
+   const intro='<div class="fp-head"><div><h2>Find me</h2><p>'+es(db.findHint)+'</p></div><div class="fp-lookup">'+picker+'</div></div>'+
+    '<div class="fp-set"><label>Start with '+opts+'</label><div class="fp-memory-box">'+(mine===anchor?'<b>Your starting person</b> '+str('forget','Clear','tm-text'):str('remember','Remember on this device'))+
+    (mine&&mine!==anchor?str('from:'+mine,'Back to '+es(rm[mine].short),'tm-text'):'')+'<small id="family-status" role="status">'+(mine&&chosenStart()?'Only the person’s number is saved on this browser.':'You can change the starting person at any time.')+'</small></div></div>';
+   const tabs='<div class="fp-tabs">'+chip('mode:branch','Four branches',mode==='branch')+chip('mode:link','How are we related?',mode==='link')+chip('mode:fan','What’s missing?',mode==='fan')+'</div>';
+   let body='';
+   if(mode==='link'){
+    body='<div class="fp-connect"><label>How is <b>'+es(label.n)+'</b> connected to <select id="family-other">'+selectNames('Choose someone',anchor)+'</select></label>'+
+     (!other?'<div class="fp-strip">'+ls(uniq([mine,...(db.suggested||[]),...adj(anchor)]).filter(x=>x&&x!==anchor).slice(0,6),id=>str('other:'+id,es(rm[id].n)))+'</div><p>Choose any two people. We’ll follow the shortest route recorded in the tree, including marriages and family roles.</p>':
+     detailsPath(pathTo(anchor,new Set([other])))+'<div class="fp-actions">'+str('reverse','Reverse route')+str('trace:'+other,'Highlight on full tree')+shareLink('link'+anchor+'-'+other,'Copy connection link')+'</div>')+'</div>'
+   }else if(mode==='fan')body=coverageHTML();
+   else body='<div class="fp-branch-title"><div><h3>'+es(label.n)+'’s grandparents</h3><p>Choose a coloured name for a photograph, letter, or family paper. Choose ‘Start here’ to move up a generation.</p></div>'+branchTools()+'</div>'+branchHTML(anchor);
+   const host=fst('find');host.innerHTML=intro+tabs+body;
+   const inp=fst('query'),results=fst('results');
+   inp.oninput=()=>listResults(inp);inp.onfocus=()=>listResults(inp);
+   const hide=()=>{inp.setAttribute('aria-expanded','false');results.hidden=true};
+   host.onfocusout=e=>{if(e.relatedTarget&&!e.relatedTarget.closest('.fp-search'))hide()};
+   host.onpointerdown=e=>{if(!e.target.closest('.fp-search'))hide()};
+   inp.onkeydown=e=>{
+    if(e.key==='Escape')hide();
+    const f=results.querySelector('button[data-kin]');
+    if(!results.hidden&&f&&['Enter','ArrowDown'].includes(e.key)){e.preventDefault();e.key==='Enter'?f.click():f.focus()}
+   };
+   results.onkeydown=e=>{if(e.key==='Escape'){inp.focus();hide()}if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();(e.key==='ArrowUp'?e.target.previousElementSibling||inp:e.target.nextElementSibling||e.target).focus()}};
+   fst('names').value=anchor;fst('names').onchange=e=>openFinder(+e.target.value,mode);
+   if(fst('other')){fst('other').value=other||'';fst('other').onchange=e=>{other=Number(e.target.value);openFinder(anchor,'link');fst('other')?.focus({preventScroll:true})}}
+   if(search&&!tiny())inp.focus({preventScroll:true});
+   if(already&&mode==='branch'&&nav.getBoundingClientRect().bottom<0)nav.scrollIntoView({block:'start'});
+   emit('Starting with '+label.n)
+  }
+  function remember(value){
+   mine=value;
+   let saved=true;
+   try{if(value)localStorage.setItem(homeKey,String(value));else localStorage.removeItem(homeKey)}catch{saved=false}
+   openFinder(anchor,findMode);
+   fst('status').textContent=saved?(value?'Only the person’s number is saved. Use Clear on a shared device.':'Saved choice cleared.'):value?'This browser won’t save the choice. It will last for this visit.':'Browser storage is unavailable.'
+  }
+
+
+  let layer='photo',fanPick=0,lookMissing='ancestors';
+  const placesFor=id=>byPerson(id).map(e=>e.p);
+  function coverageHTML(){
+   const mode=layer,names={photo:'Named photo',story:'Stories',record:'Published sources',place:'Map entries'};
+   const members=[{id:anchor,depth:0,cell:0,uncertain:false}],unique=new Set();
+   for(let n=0;n<31;n++){
+    const z=members[n];if(z.id)unique.add(z.id);
+    if(z.depth<4)orderedParents(z.id).forEach((p,t)=>members.push({id:p,depth:z.depth+1,cell:z.cell*2+t,uncertain:z.uncertain||!!(p&&rm[z.id].ties.includes(p))}))
+   }
+   function hits(id){
+    if(!id)return 0;
+    const r=rm[id];
+    return mode==='photo'?db.portraits?.[id]?.length||0:mode==='story'?r.books.length:mode==='place'?byPerson(id).length:db.cited[id].length
+   }
+   const point=(angle,r)=>[220+Math.sin(angle)*r,220-Math.cos(angle)*r].map(t=>t.toFixed(2)).join(' ');
+   const ordered=[...unique],n=ordered.length;
+   if(!unique.has(fanPick))fanPick=anchor;
+   function sector(z,i){
+    const d=z.depth,j=z.cell,id=z.id,count=hits(id);
+    const fill=!id?'#e5e3d9':count===0?'#f7d8b5':count===1?'#a3cabb':count<=4?'#488677':'#165348';
+    let shape,text='',pt=[220,220],ro=0;
+    if(!d){shape='<circle cx="220" cy="220" r="43"';text=rm[id].short}
+    else{
+     const R=43+42*d,r=R-40,s=Math.PI*2/2**d,a=j*s+.009,b=(j+1)*s-.009,m=(a+b)/2;
+     shape='<path d="M '+point(a,r)+' L '+point(a,R)+' A '+R+' '+R+' 0 0 1 '+point(b,R)+' L '+point(b,r)+' A '+r+' '+r+' 0 0 0 '+point(a,r)+' Z"';
+     pt=point(m,(r+R)/2).split(' ');ro=d===1?0:m*180/Math.PI+(m>Math.PI/2&&m<3*Math.PI/2?180:0);
+     text=id?rm[id].short:'?'
+    }
+    const label=text.length>(d>2?9:11)?text.slice(0,d>2?8:10)+'…':text;
+    const name=id?rm[id].n+' · '+names[mode]+' · '+count+(z.uncertain?' · TBC':''):'Name missing';
+    return '<g '+(id?'role="button" tabindex="0" aria-label="'+es(name)+'" data-kin="fanpick:'+id+'"':'aria-hidden="true"')+'><title>'+es(name)+'</title>'+shape+' fill="'+fill+'" stroke="'+(id&&id===fanPick?'#ad4624':'#fffdf6')+'" stroke-width="'+(id===fanPick?3:1)+'"'+(z.uncertain?' stroke-dasharray="3 2"':'')+'/><text x="'+pt[0]+'" y="'+pt[1]+'" dy=".32em" text-anchor="middle" transform="rotate('+ro+' '+pt.join(' ')+')" fill="'+(count>1?'white':'#143d37')+'" font-weight="600" font-size="'+(d>2?10.5:12)+'" pointer-events="none">'+es(label)+'</text></g>'
+   }
+   const found=ordered.filter(i=>hits(i)).length;
+   const missing=byname.filter(r=>!hits(r.id)&&(lookMissing==='all'||unique.has(r.id)));
+   const detail=rm[fanPick],books=detail.books;
+   const media=db.portraits[fanPick]||[];
+   const refs=db.cited[fanPick];
+   const examples=mode==='photo'?ls(media.slice(0,5),k=>action('pic:'+k+'~'+entryPic(k)?.id,es(docTitle(k)),'tm-text')):mode==='story'?ls(books.slice(0,5),k=>stbtn(k,S[k-1].title)):mode==='place'?ls(byPerson(fanPick).slice(0,5),e=>str('ftplace:'+e.id,es(loc(e.p))+' · '+es(e.d),'tm-text')):ls(refs.slice(0,4),n=>str('refone:'+(n+1),es(db.records[n][0]),'tm-text'))+(refs.length?refFor(fanPick,'See all references'):'');
+   const def={photo:'Named photos include identified groups. A person may appear in an unlabelled photograph.',story:'A story may mention someone briefly or follow their whole life.',place:'A pin can record a letter or a picture as well as a personal visit.',record:'These references are filed with this person in the original research. Some describe a place or an event.'};
+   return '<div class="fp-coverage"><div class="fp-tabs">'+ls(Object.entries(names),([k,t])=>chip('layer:'+k,t,mode===k))+'</div>'+
+   '<div class="fp-covergrid"><div><svg class="fp-fan" viewBox="0 0 440 440" role="group" aria-label="Four generations of parents around '+es(rm[anchor].n)+'">'+ls(members,sector)+'</svg>'+
+   '<div class="fp-legend"><span>Unknown</span><span>Missing</span><span>1</span><span>2–4</span><span>5+</span></div></div>'+
+   '<div class="fp-coverside"><h3>'+found+' of '+n+' named people</h3><p>The centre is '+es(rm[anchor].n)+'. Each ring moves back a generation through recorded parents. Choose a name to see what we have. Dotted edges mark a link to check.</p><p class="fp-sub">'+es(def[mode])+'</p>'+
+   '<div class="fp-active"><h4>'+es(detail.n)+' · '+hits(fanPick)+'</h4><div class="fp-flow">'+(examples||'No entry yet.')+'</div><div class="fp-actions">'+keyBtn(fanPick,'On the tree')+action('note:p'+fanPick,mode==='photo'?'Offer a photograph':'Add a note','fp-dark')+'</div></div>'+
+   '<div class="fp-tabs">'+chip('missing:ancestors','These branches',lookMissing!=='all')+chip('missing:all','Whole tree',lookMissing==='all')+'</div><h4>Missing · '+missing.length+'</h4><div class="fp-missing">'+(ls(missing,n=>str('member:'+n.id,es(n.n)))||'Every named person has an entry here.')+'</div></div></div><div class="fp-actions">'+shareLink('fan'+anchor,'Copy chart link')+str('checkfor:'+anchor,'Which connections need checking?')+'</div></div>'
+  }
+  function whoCommands(what,arg){
+    if(what==='find')openFinder(mine||anchor,'branch',0,true);
+    else if(what==='from'){fanPick=0;openFinder(+arg)}
+    else if(what==='mode')openFinder(anchor,arg);
+    else if(what==='layer'){layer=arg;openFinder(anchor,'fan')}
+    else if(what==='missing'){lookMissing=arg;openFinder(anchor,'fan')}
+    else if(what==='fanpick'){fanPick=+arg;openFinder(anchor,'fan');if(tiny())qs('.fp-active').scrollIntoView({block:'nearest'})}
+    else if(what==='remember')remember(anchor);
+    else if(what==='forget')remember(0);
+    else if(what==='other')openFinder(anchor,'link',+arg);
+    else if(what==='reverse'){if(other)openFinder(other,'link',anchor)}
+    else if(what==='trace'){pathOther=+arg;openFull(anchor);if(!tiny())showConnection()}
+    else if(what==='relate'){const i=+arg;other=0;openFinder(mine&&mine!==i?mine:i,'link',mine&&mine!==i?i:0)}
+    else if(what==='atmap'){showMode(true);showPerson(+arg);nav.scrollIntoView({block:'start'})}
+    else if(what==='evidence')evidence(+arg);
+    else return false;
+    return true
+  }
+  function showConnection(){
+   if(!pathOther)return;
+   const a=qs('.ft-compare');if(!a)return;
+   if(tiny())a.scrollIntoView({block:'start'});
+   else getFt('info').scrollTop+=a.getBoundingClientRect().top-getFt('info').getBoundingClientRect().top-12
+  }
+
+
+  // Some rows have only a single date, a visit, or years supported by records.
+  let life=false,yearMark=null,lifeFilter='year',lifePick=0;
+  const yearNow=()=>yearMark??sel.y;
+  const matchesYear=(e,y)=>!e.untimed&&e.span[0]<=y&&y<=e.span[1];
+  const yearEntries=y=>E.filter(e=>matchesYear(e,y));
+  const percent=v=>clip((v-1799)*100/227,0,100);
+  const lifeTick=y=>'<i aria-hidden="true" style="left:'+percent(y)+'%"></i>';
+  function lifeRow(id){
+   const p=db.spans[id],r=rm[id];if(!p)return {id,r,p,first:Infinity};
+   const start=p.lo??p.hi,last=(p.kind==='bound'?p.lo:p.hi)??p.lo;
+   const yes=yearNow()>=start&&yearNow()<=last;
+   const solid=p.kind==='life'&&p.lo!=null&&p.hi!=null;
+   const kind=solid?'Lifetime':p.kind==='bound'?'Birth and latest possible death':p.kind==='visit'?'Visit':p.kind==='life'?(p.lo==null?'Death':'Birth'):'Dated records';
+   const label=p.label||r.b;
+   return {id,r,p,first:start,last,yes,solid,kind,label}
+  }
+  function drawLife(){
+   const panel=pf('life'),button=qs('[data-kin="lives"]');
+   button.setAttribute('aria-pressed',String(life));button.setAttribute('aria-expanded',String(life));button.setAttribute('aria-controls','ka-life');
+   button.textContent=life?'Hide lifetimes':'Lifetimes';
+   panel.hidden=!life;
+   qs('.k-view').classList.toggle('fp-calendar',life);
+   controls.slider.setAttribute('aria-label',life?'Choose an exact year for the family timeline':'Move to the nearest family event');
+   if(!life)return;
+   const y=yearNow(),at=yearEntries(y),atPlace=bag.length?byTown[sel.p]:[],present=idset(at),here=idset(atPlace),inYear=at.filter(e=>e.p===sel.p),named=idset(inYear);
+   const all=people.map(p=>lifeRow(p.id)),yearList=all.filter(row=>row.yes||present.has(row.id));
+   const count=yearList.filter(row=>row.yes&&row.solid).length;
+   const filtered=lifeFilter==='year'?yearList:lifeFilter==='place'?all.filter(row=>here.has(row.id)):lifeFilter==='dated'?all.filter(row=>row.p):all.filter(row=>!row.p);
+   const score=row=>pick===row.id?0:named.has(row.id)?1:present.has(row.id)?2:row.yes?3:4;
+   filtered.sort((a,b)=>score(a)-score(b)||a.first-b.first||a.r.n.localeCompare(b.r.n));
+   const opts=[['year',y+' · '+yearList.length],['place',bag.length?loc(sel.p)+' · '+here.size:'At this place'],['dated','All dates · '+Object.keys(db.spans).length],['unknown','Dates wanted · '+(all.length-Object.keys(db.spans).length)]];
+   const where=bag.length?'<span class="fp-placecount">'+es(loc(sel.p))+' · '+(inYear.length?inYear.length+(inYear.length===1?' entry':' entries')+' for '+y:'no dated entry for '+y)+'</span>':'';
+   const jumpYears='<div class="fp-years-nav">'+ls(db.timelines,([year,id,title])=>str('timejump:'+id,es(title)+' · '+year,'tm-text'))+'</div>';
+   const thisYear=ls([...new Set(at.map(e=>e.p))],k=>chip('yearpin:'+at.find(e=>e.p===k).id,loc(k),k===sel.p));
+   const explain=sel.untimed?'This map entry is undated. Choose a year to compare other records.':!at.length?'No map entry covers this year. The map and tree show the nearest dated entry.':!matchesYear(sel,y)?'The selected entry falls outside this year.':'';
+   const scale='<div class="fp-scale"><span>Choose a name for the evidence</span><div>'+ls([1799,1850,1900,1950,2000,2026],q=>'<b style="left:'+percent(q)+'%">'+q+'</b>')+'</div></div>';
+   const rowMarkup=t=>{
+    const {p,r,id,first,last,yes,kind,solid,label}=t;
+    const list=at.filter(e=>e.w.includes(id)),att=list.length;
+    const shade=!p?'':p.uncertain?' fp-est':'';
+    const ends=p&&(first===last?(p.kind==='bound'?'b. ':'')+first:first+'–'+last);
+    const sub=!p?'Dates wanted':ends+(p.uncertain?' · approx.':'')+(!solid?' · '+(p.kind==='bound'?'birth':kind.toLowerCase()):'');
+    const width=p?percent(last)-percent(first):0;
+    const line=p?'<i class="fp-duration'+(solid?'':' fp-observed')+(width?'':' fp-point')+shade+'" style="left:'+percent(first)+'%;width:'+width+'%"></i>':'';
+    const pin=ls(list.slice(0,1),e=>'<i class="fp-moment" style="left:'+percent(clip(y,e.span[0],e.span[1]))+'%"></i>');
+    const track='<span class="fp-track" aria-hidden="true">'+line+lifeTick(y)+pin+'</span>';
+    const detail=lifePick!==id?'':'<div class="fp-tell"><p>'+(p?'<b>'+es(kind)+'</b> · '+es(label):'We haven’t put a dated line here yet.')+'</p>'+(db.dateProof[id]?'<p>'+es(db.dateProof[id])+'</p>':'')+
+     '<div class="fp-actions">'+(p?.story?stbtn(p.story,S[p.story-1].title):'')+keyBtn(id,'Full tree')+str('from:'+id,'Four branches')+(db.cited[id].length?refFor(id):'')+
+     (byPerson(id).length?str('atmap:'+id,'All places'):'')+action('note:p'+id,'Add dates or a source','tm-text')+'</div>'+
+     (list.length?'<div class="fp-year-place">'+ls(list,e=>str('yearpin:'+e.id,es(loc(e.p)+' · '+age(e)+' · '+e.h),'tm-text'))+'</div>':'')+'</div>';
+    return '<div class="fp-timeperson'+(yes?' fp-then':'')+(att?' fp-seen':'')+'">'+str('lifeid:'+id,'<span><b>'+es(r.n)+'</b><small>'+es(sub)+'</small></span>'+track,'fp-linebtn',r.n+' · '+sub+(att?' · linked to '+att+' map entries':'' )).replace('<button ','<button aria-expanded="'+(lifePick===id)+'" ')+detail+'</div>'
+   };
+   const scroll=pf('years')?.scrollTop||0,hold=pf('years')?.dataset.group===lifeFilter+'|'+y+'|'+sel.p;
+   panel.innerHTML='<div class="fp-lhead"><div><h2>Who was alive in '+y+'?</h2><p>'+count+' recorded '+(count===1?'lifetime overlaps':'lifetimes overlap')+' this year. Other names come from dated records and map entries.</p></div>'+
+    '<div class="fp-yearbox">'+str('yearstep:-1','−','','Previous year')+'<label>Year <input id="ka-chooseyear" inputmode="numeric" type="number" min="1799" max="2026" value="'+y+'"></label>'+str('yearstep:1','+','','Next year')+shareLink('life'+y,'Copy year link')+'</div></div>'+
+    jumpYears+'<div class="fp-yearmap">'+where+thisYear+(explain?'<span>'+es(explain)+'</span>':'')+'</div>'+
+    '<div class="fp-tabs">'+ls(opts,([k,v])=>chip('lifemode:'+k,v,lifeFilter===k))+'</div>'+
+    '<div class="fp-lkey"><span>Birth to death</span><span>Dated records or visit</span><span>Approximate</span><span>Map entry</span></div>'+
+    scale+'<div id="ka-years" tabindex="0" role="region" aria-label="People on the timeline" data-group="'+es(lifeFilter+'|'+y+'|'+sel.p)+'">'+
+    (ls(filtered,rowMarkup)||'<p>No entries here. Choose another year or see all dates.</p>')+'</div>'+
+    '<p class="fp-sub">A dot on its own gives one date. A dashed line joins the earliest and latest records we’ve used. Neither end gives a birth or death unless we say so. A map entry can be a letter, a photograph, or a memory.</p>';
+   const input=pf('chooseyear');
+   const choose=()=>{const k=Number(input.value);if(Number.isInteger(k)&&k>=1799&&k<=2026){gotoYear(k);pf('chooseyear').focus({preventScroll:true})}else input.value=yearNow()};
+   input.onchange=choose;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();choose()}};
+   if(hold)pf('years').scrollTop=scroll
+  }
+  function openLife(year,filter='year'){
+   if(pane||!shown)showMode(true);
+   life=true;lifeFilter=filter;lifePick=0;
+   if(year&&+year>=1799&&+year<=2026){gotoYear(+year);if(tiny())pf('life').scrollIntoView({block:'start'})}else render()
+  }
+  function lifeCommands(what,arg){
+   if(what==='lives'){
+    if(life){life=false;yearMark=null;render()}
+    else{openLife();const target=pf('life');if(target.getBoundingClientRect().top>innerHeight-175)target.scrollIntoView({block:'start'})}
+   }else if(what==='lifemode'){lifeFilter=arg;lifePick=0;drawLife();qs('[data-kin="lifemode:'+arg+'"]').focus({preventScroll:true})}
+   else if(what==='lifeid'){
+    lifePick=lifePick===+arg?0:+arg;drawLife();
+    const selected=qs('[data-kin="lifeid:'+arg+'"]');selected?.focus({preventScroll:true});selected?.parentElement.scrollIntoView({block:'nearest'})
+   }else if(what==='yearstep'){
+    gotoYear(clip(yearNow()+Number(arg),1799,2026));qs('[data-kin="yearstep:'+arg+'"]').focus({preventScroll:true})
+   }else if(what==='timejump'){const e=item(+arg);lifeFilter='year';lifePick=0;showPlace(e.p,e.id,true,e.y)}
+   else if(what==='yearpin'){let e=item(+arg);if(e){const y=yearNow();showPlace(e.p,e.id,true,y)}}
+   else return false;
+   return true
+  }
+
+
+  let focusChecks=0;
+  function uncertainLinks(){
+   const start=focusChecks||mine||anchor;
+   const scope=rm[start];
+   function ancestors(i,child=0,parent=0){
+    const seen=new Set(),remaining=[i];
+    while(remaining.length){
+     const k=remaining.pop();
+     for(const p of rm[k].pa){
+      if(child===k&&parent===p||seen.has(p))continue;
+      remaining.push(p);seen.add(p)
+     }
+    }
+    return seen
+   }
+   const all=ancestors(start),checks=[];
+   for(const k of [start,...all]){
+    for(const p of rm[k].pa.filter(id=>rm[k].ties.includes(id))){
+     const without=ancestors(start,k,p),lost=[...all].filter(id=>!without.has(id));
+     checks.push({k,p,lost})
+    }
+   }
+   checks.sort((a,b)=>b.lost.length-a.lost.length||rm[a.k].n.localeCompare(rm[b.k].n));
+   const row=({k,p,lost})=>{
+    const from=rm[k],to=rm[p];
+    const common=from.books.filter(n=>to.books.includes(n)),ask=db.caseLinks[k]||db.caseLinks[p];
+    return '<details class="fp-dependency"><summary><b>'+lost.length+'</b><span>'+es(from.n)+' → '+es(to.n)+' <small>Parent TBC</small></span></summary>'+
+     '<p>'+es(from.about)+'</p><div class="fp-actions">'+str('checkpair:'+k+'-'+p,'See connection')+(ask?str('case:'+ask,'Open question','tm-text'):'')+
+     action('note:p'+k,'Suggest a correction','tm-text')+'</div>'+
+     (common.length?'<div class="fp-flow">'+ls(common.slice(0,4),n=>stbtn(n,S[n-1].title))+'</div>':'')+
+     (lost.length?'<h4>Earlier names that depend on this link</h4><div class="fp-flow">'+ls(lost,id=>keyBtn(id))+'</div>':'<p>These names are also connected through a different branch.</p>')+'</details>'
+   };
+   return '<section class="fp-checklist"><h3>Which names depend on a doubtful link?</h3>'+
+    '<p>The number beside a parent is how many ancestors would drop out of this person’s branches if that one link proved wrong. It includes the parent. A second route to the same name still counts as a connection.</p>'+
+    '<div class="fp-set"><label>Start with <select id="family-check-person">'+selectNames()+'</select></label>'+str('from:'+start,'Four branches')+'</div>'+
+    '<p><b>'+es(scope.n)+'</b> · '+all.size+' recorded ancestors · '+checks.length+' parent links marked TBC</p>'+
+    (ls(checks,row)||'<p>No parent link marked TBC appears on this route. There may still be names missing.</p>')+
+    '<div class="fp-actions">'+str('checkfan:'+start,'Find gaps in pictures and records')+shareLink('checks'+start,'Copy link')+'</div></section>'
+  }
+  function workLog(){
+   const rows=db.research.log;
+   return '<section class="fp-searchlog"><h3>Search notes · '+es(db.reportDate)+'</h3><p>'+es(db.sourceIntro)+'</p>'+
+   '<label>Search these notes <input type="search" id="family-log-query" placeholder="Name, place, year, or archive"></label><div id="family-log-items">'+
+   ls(rows,([n,t,status,body])=>'<article class="fp-logitem"><div><small>'+es(status)+'</small><h4>'+es(t)+'</h4></div><div><p>'+es(body)+'</p>'+
+    '<div class="fp-actions">'+stbtn(n,S[n-1].title)+str('case:'+n,'Open question','tm-text')+'</div>'+
+    (db.albumSources[n]?.length?'<details><summary>Sources for this story</summary><div class="fp-links">'+linksHTML(db.albumSources[n])+'</div></details>':'')+
+    '</div></article>')+'</div><p id="family-nomatch" hidden>Try another name or year.</p><p class="fp-sub">'+es(db.research.author)+'</p></section>'
+  }
+  function ideas(){
+   return '<section class="fp-method"><h3>Where the ideas came from</h3><p>'+es(db.methodIntro)+'</p>'+
+    ls(db.research.further,([heading,sub])=>'<details class="fp-detail"><summary>'+es(heading)+'</summary>'+
+     ls(sub,([title,items])=>'<div class="fp-reading"><h4>'+es(title)+'</h4><div class="fp-links">'+linksHTML(items)+'</div></div>')+'</details>')+
+    '<div class="fp-actions">'+action('credits','Photographs and acknowledgements')+'</div></section>'
+  }
+  function newFindings(){
+   return '<h3>'+es(db.research.head)+'</h3><div class="fp-discover">'+ls(db.research.cases,([n,title,evidence,question,next,topic,k])=>
+    '<article>'+str('case:'+n,'<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'"><span><small>'+es(S[n-1].when)+'</small><strong>'+es(title)+'</strong></span>','fp-question')+
+     '<p>'+es(guideLine(n))+'</p><div class="fp-actions">'+str('case:'+n,'What we know','tm-text')+stbtn(n,'Read story '+n)+'</div></article>')+'</div>'
+  }
+  function oneCase(n){
+   const s=S[n-1],p=db.research.cases.findIndex(x=>x[0]===n),next=db.research.cases[(p+1)%db.research.cases.length][0];
+   if(!s||p<0)return newFindings();
+   const log=db.research.log.filter(row=>row[0]===n);
+   return '<div class="fp-folder"><div class="fp-breadcrumb">'+str('research:new','‹ All six questions','tm-text')+
+    '<span>'+es(s.when)+' · '+(p+1)+' of '+db.research.cases.length+'</span>'+str('case:'+next,'Next question ›','tm-text')+'</div>'+
+    '<p class="ft-lead">'+es(guideLine(n))+'</p>'+caseView(n,true)+storyExtra(n)+
+    '<div class="fp-flow">'+ls(idsInStory(n),id=>keyBtn(id))+'</div>'+
+    '<div class="fp-references"><h3>Search notes</h3>'+ls(log,([i,t,status,b])=>'<div><b>'+es(t)+'</b> · '+es(status)+'<p>'+es(b)+'</p></div>')+
+    '<div class="fp-links">'+linksHTML(db.albumSources[n]||[])+'</div></div></div>'
+  }
+  function openResearch(mode='new',id=0){
+   const same=pane==='research';if(!same)setPane('research');
+   const tabs=[['new','New stories'],['walk',db.roadTitle],['check','Links to check'],['sources','Sources'],['log','Search notes'],['ideas','Ideas and tools']];
+   if(mode==='check'&&id&&rm[id])focusChecks=id;
+   const el=fst('research'),section=mode==='case'?'new':mode;
+   const content=mode==='new'?newFindings():mode==='walk'?streetWalk():mode==='sources'?registryShell():mode==='log'?workLog():mode==='check'?uncertainLinks():mode==='case'?oneCase(+id):ideas();
+   const share=mode==='sources'?(refOne>=0?'source'+(refOne+1):refWho?'refs'+refWho:'sources'):mode==='case'?'case'+id:mode==='new'?'research':mode==='check'?'checks'+(focusChecks||mine||anchor):mode;
+   el.innerHTML='<div class="fp-head"><div><h2>Family research</h2><p>Follow an address, compare the photographs, or help with a name.</p></div><div class="fp-actions">'+
+    str('questions','All questions')+(section==='sources'?shareLink('sources','Copy sources link'):shareLink(share,'Copy page link'))+'</div></div><div class="fp-tabs">'+ls(tabs,([k,t])=>chip('research:'+k,t,section===k))+'</div>'+content;
+   if(mode==='sources')mountRefs();
+   const sel=fst('check-person'),query=fst('log-query');
+   if(sel){sel.value=focusChecks||mine||anchor;sel.onchange=e=>{if(rm[e.target.value])openResearch('check',+e.target.value)}}
+   if(query)query.oninput=e=>{
+    const t=norm(query.value).split(' ').filter(Boolean);let n=0;
+    for(const v of fst('log-items').children){const val=norm(v.textContent);v.hidden=!t.every(x=>val.includes(x));n+=!v.hidden}
+    fst('nomatch').hidden=!!n
+   };
+   if(same)nav.scrollIntoView({block:'start'});
+   emit('Research · '+(mode==='case'?S[id-1]?.title:tabs.find(r=>r[0]===mode)?.[1]))
+  }
+  function researchCommands(what,arg){
+   if(sourceActions(what,arg))return true;
+   if(what==='research'&&arg==='sources')openSources();
+   else if(what==='research')openResearch(arg||'new');
+   else if(what==='case')openResearch('case',+arg);
+   else if(what==='checkfor')openResearch('check',+arg);
+   else if(what==='checkpair'){const pair=arg.split('-').map(Number);openFinder(pair[0],'link',pair[1])}
+   else if(what==='checkfan'){fanPick=0;openFinder(+arg,'fan')}
+   else return false;
+   return true
+  }
+
+
+  // The register includes only published addresses. A source can be an index,
+  // an original, or background to a place. Do not infer proof from a mention.
+  const recordTypes=[...new Set(db.records.map(row=>row[2]))].sort((a,b)=>a.localeCompare(b,'en'));
+  const registryIndex=db.records.map(([title,url,kind,note,ids,stories,code])=>
+    norm([title,new URL(url).hostname,kind,note,code,...ids.flatMap(i=>[rm[i].n,rm[i].full,rm[i].search]),...stories.flatMap(i=>[S[i-1].title,storyPlaces(i)])].join(' ')));
+  const registryOrder=db.records.map((_,i)=>i).sort((a,b)=>db.records[a][0].localeCompare(db.records[b][0],'en-GB',{numeric:true}));
+  let refWho=0,refLimit=18,refTerm='',refType='',refOne=-1;
+  const refFor=(id,caption='')=>str('refs:'+id,es(caption||'Sources · '+db.cited[id].length),'tm-text');
+  function sharedSources(a,b){
+   const common=db.cited[a].filter(i=>db.cited[b].includes(i));
+   const paper=db.papers[a].filter(k=>db.papers[b].includes(k));
+   const order=k=>db.quick?.[a]?.[0]===k||db.quick?.[b]?.[0]===k?0:db.portraits?.[a]?.includes(k)&&db.portraits?.[b]?.includes(k)?1:2;
+   const images=paper.sort((a,b)=>order(a)-order(b)).slice(0,2);
+   const records=common.slice().sort((a,b)=>Number(db.records[b][2]==='Records and archives')-Number(db.records[a][2]==='Records and archives')).slice(0,3);
+   return images.length||records.length?'<div class="fp-stepfiles"><small>Filed with both names</small><div class="fp-flow">'+
+    ls(images,k=>action('pic:'+k+'~'+entryPic(k).id,es(docTitle(k)),'tm-text'))+
+    ls(records,i=>str('refone:'+(i+1),es(db.records[i][0]),'tm-text'))+'</div></div>':''
+  }
+  function paperRow(i){
+   const docs=db.papers[i]||[];if(!docs.length)return '';
+   return '<details class="fp-detail fp-docs"><summary>Family photographs and papers · '+docs.length+'</summary>'+
+    '<p class="fp-sub">Filed with '+es(rm[i].n)+'. A paper might be about a place or a relative.</p><div class="fp-flow">'+
+    ls(docs,k=>action('pic:'+k+'~'+entryPic(k).id,es(docTitle(k)),'tm-text'))+'</div></details>'
+  }
+  function registryShell(){
+   const pick=as(0,'Everyone')+ls(byname,p=>as(p.id,p.n+' · '+db.cited[p.id].length));
+   return '<section class="fp-registry"><h3>Published sources</h3><p>'+es(db.registryIntro)+'</p>'+
+    '<div class="fp-ref-controls"><label>Search titles and notes<input id="family-rquery" type="search" autocomplete="off" placeholder="Name, street, year, archive, or reference"></label>'+
+    '<label>Filed with<select id="family-rwho">'+pick+'</select></label><label>Type of source<select id="family-rtype">'+as('','All types')+ls(recordTypes,k=>as(k,k))+'</select></label>'+
+    str('refclear','Clear filters','tm-text')+'</div><div id="family-files"></div><div id="family-rcount" role="status"></div><div id="family-ritems"></div>'+
+    '<p class="fp-sub">'+es(db.registryNote)+'</p></section>'
+  }
+  function sourceItem(index){
+   const [title,url,kind,note,ids,stories,code]=db.records[index];
+   const site=new URL(url).hostname.replace(/^www\./,'');
+   const origin=site+(url.startsWith('http://')?' · HTTP':'');
+   return '<article class="fp-sourceitem"><div><span class="fp-sourcecat">'+es(kind)+(code?' · '+es(code):'')+'</span><h4>'+es(title)+'</h4>'+
+    '<div class="fp-links">'+linksHTML([[origin,url]])+'</div></div><div>'+
+    (note?'<p>'+es(note)+'</p>':'')+
+    (ids.length?'<div class="fp-refnames"><span>Filed with</span>'+ls(ids,id=>keyBtn(id,'','tm-text'))+'</div>':'')+
+    (stories.length?'<div class="fp-refsbooks">'+ls(stories,n=>stbtn(n,n+' · '+S[n-1].title))+'</div>':'')+
+    '<div class="fp-actions">'+action('note:ref'+(index+1),'Add a note','tm-text')+shareLink('source'+(index+1),'Copy reference link')+'</div></div></article>'
+  }
+  function applyRefs(){
+   const words=norm(refTerm).split(' ').filter(Boolean),list=refOne>=0?[refOne]:registryOrder.filter(i=>
+     (!refType||db.records[i][2]===refType)&&(!refWho||db.cited[refWho].includes(i))&&words.every(w=>registryIndex[i].includes(w)));
+   const count=fst('rcount');
+   count.innerHTML='<b>'+list.length+(list.length===1?' reference':' references')+'</b> '+
+    (refOne>=0?str('refclear','See all sources','tm-text'):refWho?keyBtn(refWho,rm[refWho].n+' on the tree','tm-text')+shareLink('refs'+refWho,'Copy person’s sources'):' · '+new Set(list.map(i=>db.records[i][1])).size+' web addresses');
+   fst('files').innerHTML=refWho&&refOne===-1?paperRow(refWho):'';
+   fst('ritems').innerHTML=(list.length?ls(list.slice(0,refLimit),sourceItem):'<p>No published reference here. Try another surname, or clear a filter.</p>')+
+    (list.length>refLimit?str('refmore','Show the next '+Math.min(list.length-refLimit,18)+' of '+(list.length-refLimit)+' remaining','fp-dark'):'')
+  }
+  function mountRefs(){
+   const who=fst('rwho'),type=fst('rtype'),query=fst('rquery');
+   who.value=refWho;type.value=refType;query.value=refTerm;
+   const read=()=>{refOne=-1;refTerm=query.value;refType=type.value;refWho=+who.value;refLimit=18;applyRefs()};
+   who.onchange=type.onchange=query.oninput=read;applyRefs()
+  }
+  function openSources(id=0,one=0){
+   refWho=rm[id]?Number(id):0;refLimit=18;refOne=db.records[one-1]?Number(one)-1:-1;
+   refType=refTerm='';openResearch('sources');
+  }
+  function sourceActions(what,arg){
+   if(what==='refs')openSources(+arg);
+   else if(what==='refone')openSources(0,+arg);
+   else if(what==='refclear')openSources();
+   else if(what==='refmore'){
+    const i=refLimit;refLimit+=18;applyRefs();
+    const el=fst('ritems').children[i];if(el){el.scrollIntoView({block:'start'});el.querySelector('a')?.focus({preventScroll:true})}
+   }else return false;
+   return true
+  }
+
+
+  function familyRail(i,route){
+   const r=rm[i],box=getFt('rail'),path=pathOther&&route.length>1;
+   const people=path?route:uniq([...r.pa,...r.mates,...r.ch,...related(r),...extraKin(i).map(t=>t[0])]);
+   const head=path?'Connection':'Close family';
+   box.innerHTML='<span>'+head+'</span><div>'+ls(people,(n,j)=>{
+    const label=path?(j?linkKind(route[j-1],n):'Start'):linkKind(i,n);
+    return str('member:'+n,'<small>'+es(label)+'</small>'+es(rm[n].n.length<rm[n].short.length?rm[n].n:rm[n].short),'fp-step',label+' · '+rm[n].n)
+   })+'</div>'+(path?str('cleartrace','Clear','tm-text'):'');
+   box.classList.toggle('fp-route',!!path);box.hidden=!people.length;
+   box.querySelector('div').scrollLeft=0
+  }
+
   const sizeWatch=typeof ResizeObserver==='function'?new ResizeObserver(resizeMap):null;
   sizeWatch?.observe(controls.map);sizeWatch?.observe(controls.tree);
   function hide(){if(document.hidden)stop()}
@@ -1580,7 +2396,7 @@ function mountAlbum(root,db,images,inside) {
   shell.addEventListener('keydown',press);
   shell.classList.add('k-mounted');
   showMode(!priv||!inside.mode||inside.mode==='overview');
-  return {resumeAt,openFull,openQuestions,get shown(){return !!pane||shown},stop,destroy(){stop();drawNav?.disconnect();window.removeEventListener('beforeunload',qWarn);cancelAnimationFrame(win);sizeWatch?.disconnect();document.removeEventListener('visibilitychange',hide);shell.removeEventListener('click',operate);shell.removeEventListener('keydown',press)}}
+  return {resumeAt,openFull,openQuestions,openFinder,openResearch,openLife,openSources,get shown(){return !!pane||shown},stop,destroy(){stop();drawNav?.disconnect();window.removeEventListener('beforeunload',qWarn);cancelAnimationFrame(win);sizeWatch?.disconnect();document.removeEventListener('visibilitychange',hide);shell.removeEventListener('click',operate);shell.removeEventListener('keydown',press)}}
  }
 
  let overview=null;
