@@ -1,13 +1,121 @@
 {
-  "checked": "2026-12-12",
+  "checked": "2026-12-29",
   "coverage_start": "2026-09-21",
   "author": "Benjamin P Taylor",
   "works": [
     {
+      "title": "The Little Distance: A Christmas fable",
+      "date": "2026-12-24",
+      "url": "https://chosen-path.org/2026/12/24/the-little-distance-a-christmas-fable/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "A Christmas story. Click the cover on Chosen Path to open the complete fable as a PDF.",
+      "tags": [
+        "fiction",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Four quadrants of thinking threats – which corner does your work reward?",
+      "date": "2026-12-22",
+      "url": "https://chosen-path.org/2026/12/22/four-quadrants-of-thinking-threats-which-corner-does-your-work-reward/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "A tenant rings six times about a leak. I can fit the whole story on one slide if I leave out who spotted that all six calls were about the same leak.",
+      "tags": [
+        "systems",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Hope for Britain – who gets control?",
+      "date": "2026-12-18",
+      "url": "https://chosen-path.org/2026/12/18/hope-for-britain-who-gets-control/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "How many vetoes can you put into a pooled budget before you have less discretion than you started with? A close look at the government’s ten-year plan.",
+      "tags": [
+        "public-services",
+        "prevention",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Is the plan a viable system? Wales’s National Clinical Services Plan – Benjamin P Taylor (2026)",
+      "date": "2026-12-16",
+      "url": "https://stream.syscoi.com/2026/12/16/is-the-plan-a-viable-system-waless-national-clinical-services-plan-benjamin-p-taylor-2026/",
+      "aliases": [
+        "https://chosen-path.org/2026/12/16/is-the-plan-a-viable-system-clinical-services-in-wales/"
+      ],
+      "authorship": "Benjamin P Taylor, published on SysCoI.",
+      "description": "If I can’t recruit enough staff to run a local service safely, you might offer to run it for me. What happens to my chances of recruiting next year?",
+      "tags": [
+        "systems",
+        "health",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "SysCoI"
+    },
+    {
+      "title": "Why are politicians, in meetings with officers, so often spiky and difficult?",
+      "date": "2026-12-15",
+      "url": "https://chosen-path.org/2026/12/15/why-are-politicians-in-meetings-with-officers-so-often-spiky-and-difficult/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "A councillor gets a holding answer when she asks calmly. When she makes a fuss, something happens. What are we teaching each other in meetings?",
+      "tags": [
+        "public-services",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Total Place, prevention, and the transformation of Whitehall",
+      "date": "2026-12-13",
+      "url": "https://chosen-path.org/2026/12/13/total-place-prevention-and-the-transformation-of-whitehall/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "A unitary council can still ask a family to explain itself six times. What would Whitehall have to learn from the people trying to help?",
+      "tags": [
+        "public-services",
+        "prevention",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
+      "title": "Four 2026 achievements I’m celebrating",
+      "date": "2026-12-10",
+      "url": "https://chosen-path.org/2026/12/10/four-2026-achievements-im-celebrating/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "Seventeen years of RedQuadrant, an argument about humanism, and some things I’d like you to try on a problem you actually have.",
+      "tags": [
+        "systems",
+        "practice",
+        "writing"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
+    {
       "title": "What is a pattern language? Start at the entrance",
       "date": "2026-12-11",
       "url": "https://stream.syscoi.com/2026/12/11/what-is-a-pattern-language-start-at-the-entrance/",
-      "aliases": [],
+      "aliases": [
+        "https://chosen-path.org/2026/12/18/what-is-a-pattern-language-start-at-the-entrance/"
+      ],
       "authorship": "Benjamin P Taylor, published on SysCoI.",
       "description": "A front door can give you a moment to leave the street behind. Would you want a market stall to do the same? David Ing, Christopher Alexander, and the circumstances in which a pattern works.",
       "tags": [
@@ -427,6 +535,21 @@
   ],
   "newsletter_issues": [
     {
+      "title": "Transduction: a look back at 2026",
+      "date": "2026-12-26",
+      "url": "https://chosen-path.org/2026/12/26/transduction-a-look-back-at-2026/"
+    },
+    {
+      "title": "Transduction – leading transformation – Issue #252 | 18 December 2026",
+      "date": "2026-12-18",
+      "url": "https://chosen-path.org/2026/12/18/transduction-leading-transformation-issue-252/"
+    },
+    {
+      "title": "Transduction – leading transformation – Issue #251",
+      "date": "2026-12-12",
+      "url": "https://chosen-path.org/2026/12/12/transduction-leading-transformation-issue-251/"
+    },
+    {
       "title": "Transduction – leading transformation – Issue #250",
       "date": "2026-12-04",
       "url": "https://chosen-path.org/2026/12/04/transduction-leading-transformation-issue-250/"
@@ -490,8 +613,8 @@
   "authorship_note": "WordPress publisher identity is insufficient: SysCoI originals were read and distinguished from curation. Chosen Path pointer to Myron and SysCoI pointer to systems leadership are aliases. The two later leadership posts are components of the combined essay.",
   "successful_cutoff": "2026-11-11T14:00:00+00:00",
   "source_review": {
-    "chosen_path": "Selected essays and four issues of Transduction from the public archive through 10 December 2026.",
-    "syscoi": "The pattern language essay, the proposal on Oshry, and the papers on mental models are original work. Links to other authors’ writing remain in the full catalogue.",
+    "chosen_path": "Checked the public essays, fiction, and Transduction archive through 29 December 2026.",
+    "syscoi": "The Welsh clinical services assessment and the pattern language essay have short introductions on Chosen Path. Each entry here links to the full work on SysCoI.",
     "date_note": "Dates follow each publisher’s displayed local date. The articles are a selection, not a complete index."
   }
 }

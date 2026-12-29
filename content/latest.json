@@ -1,32 +1,32 @@
 [
   {
-    "topic": "pattern-language",
-    "source": "SysCoI · 11 December 2026",
-    "title": "What is a pattern language? Start at the entrance",
-    "summary": "A sheltered front door gives you time to arrive. It might also give every caller a clear view of your bedroom. What did we forget to ask?",
-    "href": "https://stream.syscoi.com/2026/12/11/what-is-a-pattern-language-start-at-the-entrance/",
+    "topic": "thinking-threats",
+    "source": "Chosen Path · 22 December 2026",
+    "title": "Four quadrants of thinking threats – which corner does your work reward?",
+    "summary": "A tenant has rung six times about a leak. I can show you four ways of looking clever while there’s still a bucket in the kitchen.",
+    "href": "https://chosen-path.org/2026/12/22/four-quadrants-of-thinking-threats-which-corner-does-your-work-reward/",
+    "link_label": "Try the four quadrants",
+    "reviewed_on": "2026-12-29",
+    "evergreen": true
+  },
+  {
+    "topic": "clinical-services-wales",
+    "source": "SysCoI · 16 December 2026",
+    "title": "Is the plan a viable system? Wales’s National Clinical Services Plan – Benjamin P Taylor (2026)",
+    "summary": "If I can’t recruit enough staff to run a local service safely, you might offer to run it for me. What happens to my chances of recruiting next year?",
+    "href": "https://stream.syscoi.com/2026/12/16/is-the-plan-a-viable-system-waless-national-clinical-services-plan-benjamin-p-taylor-2026/",
+    "link_label": "Read the assessment",
+    "reviewed_on": "2026-12-29",
+    "evergreen": true
+  },
+  {
+    "topic": "politicians-and-officers",
+    "source": "Chosen Path · 15 December 2026",
+    "title": "Why are politicians, in meetings with officers, so often spiky and difficult?",
+    "summary": "If the item comes off the agenda as soon as a councillor acknowledges progress, what will they say next time?",
+    "href": "https://chosen-path.org/2026/12/15/why-are-politicians-in-meetings-with-officers-so-often-spiky-and-difficult/",
     "link_label": "Read the essay",
-    "reviewed_on": "2026-12-12",
-    "evergreen": true
-  },
-  {
-    "topic": "home-care-rota",
-    "source": "Chosen Path · 10 December 2026",
-    "title": "The Government Digital Service and the home-care rota",
-    "summary": "Two women cancel a home-care visit for quite different reasons. How much of that difference survives the trip from a telephone call to a council contract?",
-    "href": "https://chosen-path.org/2026/12/10/the-government-digital-service-and-the-home-care-rota/",
-    "link_label": "Follow the two calls",
-    "reviewed_on": "2026-12-12",
-    "evergreen": true
-  },
-  {
-    "topic": "systems-change-for-young-people",
-    "source": "Two new maps · 10 December 2026",
-    "title": "Making things change",
-    "summary": "Which question would you start with? Put the two maps side by side to compare the systems practice and systems change editions of the guide for young people.",
-    "href": "/library/making-things-change/",
-    "link_label": "Compare the maps",
-    "reviewed_on": "2026-12-12",
+    "reviewed_on": "2026-12-29",
     "evergreen": true
   }
 ]
