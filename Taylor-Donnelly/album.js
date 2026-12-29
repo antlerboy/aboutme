@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=7b7c740782d5e174':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=5e61e4f15c15e5a0':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -498,7 +498,8 @@ function mountAlbum(root,db,images,inside) {
   if(index>0)ref+=(db.photoDetails[k]?', '+db.photoDetails[k]:'')+', number '+index;
   if(marker==='case')ref+=' · '+db.research.cases.find(v=>v[0]===s.id)?.[1];
   if(/^room\d+$/.test(marker))ref+=' · '+db.housePlan[Number(marker.slice(4))][0];
-  const ask=index>0?'Who is number '+index+'? A name, a nickname, or how you know them would help.':
+  const tag=index>0&&db.groupGuide?.[k]?.[index-1]?.[4];
+  const ask=index>0?'Who is number '+index+(tag?' (‘'+tag+'’)':'')+'? A name, a nickname, or how you know them would help.':
     marker==='photo'||letter?picQuestion(k,s.id):marker==='case'?db.research.cases.find(v=>v[0]===s.id)?.[4]:'';
   return {ref,ask}
  }
@@ -687,14 +688,16 @@ function mountAlbum(root,db,images,inside) {
  function captioned(k,n,letter){
   const points=db.groupGuide?.[k]||[],photo='<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'">';
   if(!points.length)return '<button type="button" class="tm-blow" data-do="bigger" aria-label="Enlarge or reduce picture">'+photo+'</button>';
+  const dense=points.length>15;
   const mark=(p,i,list)=>{
    const [x,y,id,guess,role]=p,label=(role||(id?db.rel[id].n:'Who is this?'))+(guess?' (TBC)':''),doit=id?'gotoperson:'+id:'note:'+n+'-'+(letter||'')+'-'+(i+1);
    if(list)return action(doit,'<b>'+(i+1)+'</b> '+es(label),guess?'ft-tag ft-uncertain':'ft-tag');
    return '<button type="button" class="ft-badge'+(guess?' ft-guess':'')+'" data-do="'+doit+'" aria-label="'+es((i+1)+'. '+label)+'" title="'+es(label)+'" style="left:'+(100*x)+'%;top:'+(100*y)+'%">'+(i+1)+'</button>'
   };
-  return '<div class="ft-keyed"><div class="tm-blow"><div class="ft-target">'+photo+ls(points,(p,i)=>mark(p,i,false))+'</div></div>'+
-   '<div class="tm-wrap">'+action('markers','Hide numbers','ft-toggle')+'<small>'+(points.some(t=>t[2])?'Choose a name to see the person on the tree.':es(db.badgeCaptions?.[k]||''))+''+(points.some(q=>q[3])?' TBC marks a suggested identification.':'')+(points.some(q=>!q[2])?' Select a number to add a name or a voice note.':'')+'</small></div>'+
-   '<div class="ft-tags">'+ls(points,(p,i)=>mark(p,i,true))+'</div></div>'
+  return '<div class="ft-keyed'+(dense?' ft-crowd':'')+'"><div class="tm-blow"><div class="ft-target'+(dense?' ft-muted':'')+'">'+photo+ls(points,(p,i)=>mark(p,i,false))+'</div></div>'+
+   '<div class="tm-wrap">'+action('markers',dense?'Show numbers':'Hide numbers','ft-toggle')+(dense?'<small>Drag the enlarged picture sideways to see the whole group.</small>':'')+'<small>'+(points.some(t=>t[2])?'Choose a name to see the person on the tree.':es(db.badgeCaptions?.[k]||''))+''+(points.some(q=>q[3])?' TBC marks a suggested identification.':'')+(points.some(q=>!q[2])?' Select a number to add a name or a voice note.':'')+'</small></div>'+
+   (dense?'<details class="ft-people"><summary>Choose from the numbered list ('+points.length+')</summary>':'')+
+   '<div class="ft-tags">'+ls(points,(p,i)=>mark(p,i,true))+'</div>'+(dense?'</details>':'')+'</div>'
  }
  function entryPic(k){return S.find(z=>z.pics.includes(k))}
  let shelfWord='',shelfAt=0;
@@ -776,20 +779,39 @@ function mountAlbum(root,db,images,inside) {
    const [num,letter='',marker='']=String(arg||'general').split('-');
    const s=S[Number(num)-1];
    const subject=num.startsWith('p')?db.rel[+num.slice(1)]:null;
-   const reply=replySubject(arg,s,letter,marker),memoId=[num,letter,marker].join('-');
-   const reference=num.startsWith('ref')?db.records[Number(num.slice(3))-1]:null;const prefix=reference?'Source · '+reference[0]:subject?'Family tree · '+subject.n:s?reply.ref+' · '+s.title:db.ui[7];
-   modal(db.ui[8],'<div class="tm-ch"><h3>'+es(prefix)+db.ui[9]+
+   const familyEntry=!!subject&&letter==='relative';
+   const reply=familyEntry?{ask:''}:replySubject(arg,s,letter,marker),memoId=[num,letter,marker].join('-');
+   const reference=num.startsWith('ref')?db.records[Number(num.slice(3))-1]:null;const prefix=familyEntry?'Relative of '+subject.n+' · tree entry '+subject.id:reference?'Source · '+reference[0]:subject?'Family tree · '+subject.n:s?reply.ref+' · '+s.title:db.ui[7];
+   const familyFields=familyEntry?
+     '<div class="ft-relative"><h3>'+es(subject.n)+'</h3><p>One relative at a time. A first name or nickname is enough. For children, please leave out birthdays, schools, and addresses.</p>'+
+     '<label class="tm-seek">Name to use on the tree<input id="tm-family-name" type="text" maxlength="110" autocomplete="off"></label>'+
+     '<label class="tm-seek">How are they related to '+es(subject.n)+'?<select id="tm-family-role">'+
+     ['Choose a relationship','Child','Parent','Partner or spouse','Sibling','Grandchild','Grandparent','Cousin','Stepchild','Stepparent','Half-sibling','Other or unsure'].map((name,i)=>as(i?name:'',name)).join('')+'</select></label>'+
+     '<label class="tm-seek" id="tm-family-extra" hidden>Other parent, if known<input id="tm-family-parent" type="text" maxlength="110" autocomplete="off"><small>Leave this blank if you’re unsure. We’ll only link a parent you name.</small></label>'+
+     '<label class="tm-seek">How do you know, or who can confirm it?<input id="tm-family-source" type="text" maxlength="240" autocomplete="off" placeholder="For example, I’m their aunt"></label></div>':'';
+   modal(familyEntry?'Add a child or relative':db.ui[8],'<div class="tm-ch">'+(familyEntry?familyFields:'<h3>'+es(prefix)+db.ui[9])+
    (reply.ask?'<p class="fp-ask">'+es(reply.ask)+'</p>':'')+voiceForm()+
-   '<label class="tm-seek">Your note<textarea rows="5" id="tm-note" placeholder="I remember …"></textarea></label><label class="tm-seek">Your name, if you’d like to add it<input id="tm-sender" type="text"></label>'+
+   '<label class="tm-seek">'+(familyEntry?'Anything else, including what still needs checking':'Your note')+'<textarea rows="'+(familyEntry?2:5)+'" id="tm-note" placeholder="I remember …"></textarea></label><label class="tm-seek">Your name, if you’d like to add it<input id="tm-sender" type="text"></label>'+
+   (familyEntry?'<p class="ft-permission">Leave the box ticked to tell Benjamin privately. Untick it only if the person, or a child’s parent or guardian, is happy for the family to see this on the tree.</p>':'')+
    db.ui[10]+'<p class="fp-policy">'+es(db.reviewNote)+'</p>'+
    db.ui[11]+action('copy','Copy note','tm-deep')+action('text','Save as text')+'<a class="tm-wa" href="https://wa.me/" id="tm-wa" rel="noreferrer noopener" target="_blank">Open WhatsApp ↗</a></div>'+
    '<p class="tm-quiet" id="tm-say" role="status">Nothing is sent automatically. A draft stays here until you close this file.</p><textarea class="tm-selectable" id="tm-fallback" readonly hidden aria-label="Note to copy"></textarea></div>',ctx,back);
    clipId=memoId;voiceLabel=prefix;voiceLabels.set(clipId,prefix);showVoice();if(voiceNotes.has(clipId))get('voice').open=true;
-   const memo=draft[memoId]||(draft[memoId]={body:'',only:false});
+   const memo=draft[memoId]||(draft[memoId]={body:'',only:familyEntry});
+   const relFields=familyEntry?['family-name','family-role','family-parent','family-source']:[];
+   for(const field of relFields)get(field).value=memo[field]||'';
    get('note').value=memo.body;get('sender').value=signature;get('only').checked=memo.only;
    const fill=()=>{
     memo.body=get('note').value;memo.only=get('only').checked;signature=get('sender').value;
-    message=[prefix,memo.body.trim(),signature.trim(),memo.only?'Please keep this between us.':''].filter(Boolean).join('\n\n');
+    let details='';
+    if(familyEntry){
+     for(const field of relFields)memo[field]=get(field).value;
+     const [name,role,parent,source]=relFields.map(field=>memo[field].trim());
+     const child=role==='Child'||role==='Stepchild';
+     get('family-extra').hidden=!child;
+     details=[name?'Name · '+name:'Name to check',role?role+' of '+subject.n:'Relationship to check',child?(parent?'Other parent · '+parent:'No other parent specified'):'',source?'Source · '+source:'Source to check'].filter(Boolean).join('\n');
+    }
+    message=[prefix,details,memo.body.trim(),signature.trim(),memo.only?'Please keep this between us.':familyEntry?'The family may see this on the tree once Benjamin has checked it.':''].filter(Boolean).join('\n\n');
     get('wa').href='https://wa.me/?text='+encodeURIComponent((s?(db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+(Number(marker)?', number '+Number(marker):'')+(marker==='case'?', question':'')):db.ui[7])+'\n');
     if(db.web&&db.web.reply){
      if(!get('email')){
@@ -801,7 +823,7 @@ function mountAlbum(root,db,images,inside) {
     get('fallback').value=message;get('fallback').hidden=true;
     get('say').textContent=message.length>1200?'For a longer message, use Copy note or Save as text.':'Nothing is sent automatically. A draft stays here until you close this file.'
    };
-   for(let q of ['note','sender','only'])get(q).oninput=fill;
+   for(let q of ['note','sender','only',...relFields])get(q).oninput=fill;
    fill()
   }
  }
@@ -843,8 +865,23 @@ function mountAlbum(root,db,images,inside) {
   else if(k==='shelfp'){shelfAt+=Number(arg)*18;fillShelf(galleryData());field.dialog.scrollTop=0;qs('.tm-close').focus({preventScroll:true})}
   else if(k==='share'&&db.web?.share){db.web.share(arg,el)}
   else if(k==='shelf'){shelfGroup=+arg;stateBook='';get('seek').value='';get('shelfpick').value=shelfGroup;feedList('');field.dialog.scrollTop=0}
-  else if(k==='markers'){const hidden=qs('.ft-target').classList.toggle('ft-muted');el.textContent=hidden?'Show numbers':'Hide numbers';el.setAttribute('aria-pressed',String(!hidden))}
-  else if(k==='bigger')qs('.tm-blow').classList.toggle('tm-max');
+  else if(k==='markers'){
+   const target=qs('.ft-target'),hidden=target.classList.toggle('ft-muted');
+   el.textContent=hidden?'Show numbers':'Hide numbers';el.setAttribute('aria-pressed',String(!hidden));
+   if(target.closest('.ft-crowd')){
+    const box=target.parentElement;
+    box.classList.toggle('tm-max',!hidden);
+    if(!hidden){box.scrollLeft=Math.max(0,(box.scrollWidth-box.clientWidth)/2);box.scrollTop=Math.max(0,box.scrollHeight*.6-box.clientHeight/2)}
+    box.scrollIntoView({block:'center'})
+   }
+  }
+  else if(k==='bigger'){
+   const box=qs('.tm-blow'),large=box.classList.toggle('tm-max');
+   if(box.closest('.ft-crowd')){
+    if(!large){box.querySelector('.ft-target').classList.add('ft-muted');const toggle=qs('.ft-toggle');toggle.textContent='Show numbers';toggle.setAttribute('aria-pressed','false')}
+    if(large){box.scrollLeft=Math.max(0,(box.scrollWidth-box.clientWidth)/2);box.scrollTop=Math.max(0,box.scrollHeight*.6-box.clientHeight/2)}
+   }
+  }
   else if(k==='copy')copyNote();
   else if(k==='text')downloadNote();
   else if(k==='other'||k==='turn'){stack.pop();book(k==='other'?'pic':'read',arg)}
@@ -1361,7 +1398,8 @@ function mountAlbum(root,db,images,inside) {
    if(a.pa.includes(i))return (b.sex==='F'?'Mother':b.sex==='M'?'Father':'Parent')+(a.ties.includes(i)?' (TBC)':'');
    if(a.ch.includes(i))return (b.sex==='F'?'Daughter':b.sex==='M'?'Son':'Child')+(b.ties.includes(id)?' (TBC)':'');
    if(sp)return (sp.past?(b.sex==='F'?'Former wife':'Former husband'):sp.status==='Parents'?'Co-parent':sp.id===1||sp.status.includes('marriage')||sp.status.includes('Married')||sp.year?(b.sex==='F'?'Wife':'Husband'):'Partner')+(sp.year?' · '+sp.year:'')+(sp.q?' (TBC)':'');
-   return b.sex==='F'?'Sister':b.sex==='M'?'Brother':'Sibling'
+   const shared=a.pa.filter(p=>b.pa.includes(p)),tentative=shared.length&&!shared.some(p=>!a.ties.includes(p)&&!b.ties.includes(p));
+   return (b.sex==='F'?'Sister':b.sex==='M'?'Brother':'Sibling')+(tentative?' (TBC)':'')
   };
   function setPane(mode){
    pane=mode;shell.classList.toggle('k-special',!!mode);
@@ -1431,13 +1469,14 @@ function mountAlbum(root,db,images,inside) {
   function treeMount(){
    const names=ls(byname,n=>as(n.id,menuName(n)+(n.b?' · '+n.b:'')));
    const ix=db.kinIndex;
-   const relativeLinks=!ix?'':'<details class="ft-cousins" open><summary>'+es(ix.label)+'</summary><div class="ft-groups">'+
-    ls(ix.branches,uid=>{
+   const kinGroups=ids=>ls(ids,uid=>{
      const family=F.find(f=>f.id===uid);
      if(!family)return '';
      const parents=family.p.map(id=>rm[id].short).join(' & ');
-     return '<div class="ft-branch"><span>'+es(parents)+'</span><div>'+ls(family.c,id=>str('member:'+id,es(rm[id].short),'ft-jump',menuName(rm[id])+' · '+parents))+'</div></div>'
-    })+'</div></details>';
+     return '<div class="ft-branch"><span>'+es(parents)+'</span><div>'+ls(family.c,id=>str('member:'+id,es(rm[id].short)+(family.weak.includes(id)?' (TBC)':''),'ft-jump',menuName(rm[id])+' · '+parents))+'</div></div>'
+    });
+   const relativeLinks=!ix?'':'<details class="ft-cousins" open><summary>'+es(ix.label)+'</summary><div class="ft-groups">'+kinGroups(ix.branches)+'</div>'+
+    (ix.other?'<details class="ft-later"><summary>'+es(ix.otherLabel)+'</summary><div class="ft-groups">'+kinGroups(ix.other)+'</div></details>':'')+'</details>';
    const full='<section class="ft-page" id="ft-whole" aria-label="Full family tree" hidden>'+
     '<div class="ft-tabs"><div class="ft-find"><input type="search" id="ft-query" placeholder="Find a name or nickname" aria-label="Find a name or nickname" autocomplete="off" aria-controls="ft-picklist" aria-expanded="false"><div id="ft-picklist" hidden></div></div>'+
     '<select id="ft-name" aria-label="Go to a person">'+names+'</select>'+
@@ -1590,6 +1629,7 @@ function mountAlbum(root,db,images,inside) {
    aside.innerHTML='<div class="ft-intro">'+icon+'<h2>'+es(r.n)+'</h2>'+
     (r.full!==r.n&&r.full!=='?'?'<div class="ft-full">'+es(r.full)+'</div>':'')+
     (r.b?'<span class="ft-year">'+es(r.b)+'</span>':'')+'<p>'+es(r.about)+'</p></div>'+
+    (priv?'':'<div class="ft-addkin">'+action('note:p'+i+'-relative','Add a child or relative','tm-deep')+'</div>')+
     (r.birthNote?'<p class="ft-proof">'+es(r.birthNote)+'</p>':'')+
     (r.source?'<div class="ft-proof">Source · '+es(r.source)+'</div>':'')+
     '<div class="fp-viewrow">'+str('from:'+i,'Four branches','tm-text')+str('relate:'+i,'How are we related?','tm-text')+
@@ -1912,7 +1952,7 @@ function mountAlbum(root,db,images,inside) {
    // An independently remembered grandparent does not establish the missing parent link.
    let memory=rememberedFourth(i);
    if(memory&&!gp.includes(memory)&&!gp[2]){[gp[2],gp[3]]=[gp[3],memory];memory=3}else memory=-1;
-   const gap=(txt,who)=>'<div class="fp-hole"><span>'+es(txt)+'</span>'+action('note:p'+who,'Add a name','tm-text')+'</div>';
+   const gap=(txt,who)=>'<div class="fp-hole"><span>'+es(txt)+'</span>'+action('note:p'+who+'-relative','Add a relative','tm-text')+'</div>';
    const tile=(person,txt,k=-1)=>{
     if(!person)return gap(txt,ps[Math.floor(k/2)]||i);
     const r=rm[person],uncertain=(k>=0?rm[ps[Math.floor(k/2)]]?.ties.includes(person):rm[i].ties.includes(person));
@@ -1939,9 +1979,9 @@ function mountAlbum(root,db,images,inside) {
     (memoryStory?'<div class="fp-letter">'+picture(memoryStory[3])+'<div><h4>'+es(memoryStory[1])+'</h4><p>'+es(memoryStory[2])+'</p>'+stbtn(memoryStory[0],S[memoryStory[0]-1].title)+'</div></div>':'')+
     (memory!==-1?'<p class="fp-memo">'+es(rm[gp[memory]].about)+' '+proofButton(gp[memory],'Read the letter')+'</p>':'')+
     (!gp.some(Boolean)?'<p class="fp-memo">We haven’t established any grandparents here. Try a child, partner, or sibling below, or add a name from your own records.</p>':'')+
-    '<div class="fp-strip">'+(sibs.length?'<div><b>Siblings</b>'+ls(sibs,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+
+    '<div class="fp-strip">'+(sibs.length?'<div><b>Siblings</b>'+ls(sibs,k=>str('from:'+k,es(rm[k].n)+(linkKind(i,k).includes('TBC')?' · TBC':'')))+'</div>':'')+
     (label.mates.length?'<div><b>Partners</b>'+ls(label.mates,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+
-    (label.ch.length?'<div><b>Children</b>'+ls(label.ch,k=>str('from:'+k,es(rm[k].n)))+'</div>':'')+'</div>'
+    (label.ch.length?'<div><b>Children</b>'+ls(label.ch,k=>str('from:'+k,es(rm[k].n)+(rm[k].ties.includes(i)?' · TBC':'')))+'</div>':'')+'</div>'
   }
   function evidence(id){
    const p=proofOf(id);
@@ -1993,7 +2033,7 @@ function mountAlbum(root,db,images,inside) {
   }
   function branchTools(){
    return '<div class="fp-actions">'+str('member:'+anchor,'Full tree','fp-dark')+str('atmap:'+anchor,'Places')+
-    str('relate:'+anchor,'How are we related?')+action('note:p'+anchor,'Add a name')+shareLink('b'+anchor,'Copy branch link')+'</div>'
+    str('relate:'+anchor,'How are we related?')+action('note:p'+anchor+'-relative','Add a child or relative')+shareLink('b'+anchor,'Copy branch link')+'</div>'
   }
   function listResults(input){
    const el=fst('results'),res=resultNames(input.value);
