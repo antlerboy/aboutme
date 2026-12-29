@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=169e42e8fa1d1c81':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=8562764f4fc0b665':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -72,7 +72,7 @@
  async function open(raw){
   if(opening)return;
   const end=raw.trim().split('#').pop().trim(),[code,suffix='']=end.split('/');
-  const jump=/^(?:\d{1,3}[A-Z]?|tree|cone|(?:cone|ancestry)\d{1,3}-\d{1,3}|desk\d{0,2}|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix)?suffix:'';
+  const jump=/^(?:\d{1,3}[A-Z]?|tree|cone|(?:cone|ancestry)\d{1,3}-\d{1,3}|desk\d{0,2}|plates\d{3}|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix)?suffix:'';
   if(!/^(?:F2-)?[A-Za-z0-9_-]{43}$/.test(code)){promptUser(code?'That code looks incomplete. Copy the whole link from your invitation.':'');return}
   if(!window.isSecureContext||!window.crypto?.subtle){promptUser('Please open the full link in a current browser using https.');return}
   opening=true;button.disabled=true;panel.hidden=true;
@@ -98,7 +98,7 @@
   history.replaceState(null,'',location.pathname+'#'+code+(jump?'/'+jump:''));document.title=vol.uiTitle;
   const assets=vol.assets;delete vol.assets;
   vol.web={film:movie,reply:vol.reply,share:async(suffix,el)=>{
-    if(!/^(?:\d{1,3}[A-Z]?|tree|cone|(?:cone|ancestry)\d{1,3}-\d{1,3}|desk\d{0,2}|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix))return;
+    if(!/^(?:\d{1,3}[A-Z]?|tree|cone|(?:cone|ancestry)\d{1,3}-\d{1,3}|desk\d{0,2}|plates\d{3}|questions|p\d{1,3}|q\d{1,2}|stories|photos|b\d{1,3}|link\d{1,3}-\d{1,3}|life\d{4}|research|updates|walk|case\d{1,3}|log|ideas|checks\d{1,3}|fan\d{1,3}|refs\d{1,3}|sources|source\d{1,3})$/.test(suffix))return;
     const value=invitation+'/'+suffix;
     try{await navigator.clipboard.writeText(value);el.textContent='Link copied · family only'}
     catch{const field=document.createElement('input');field.setAttribute('aria-label','Family link to copy');field.readOnly=true;field.value=value;el.after(field);el.textContent='Copy the selected link';field.select()}
@@ -391,6 +391,7 @@ function mountAlbum(root,db,images,inside) {
  const stack=[];let message=null,lastPicture=null,backEl=null;
  const bodyContent=()=>field.content;
  function modal(title,inset,ctx,back=false){
+  releasePlate();
   leaveClip();
   if(!field.dialog.open){
    backEl=document.activeElement;
@@ -403,6 +404,7 @@ function mountAlbum(root,db,images,inside) {
   qs('.tm-close').focus({preventScroll:true})
  }
  function dismiss(){
+  releasePlate();
   leaveClip();
   stack.length=0;
   if(!priv&&field.dialog.open){if(get('movie'))get('movie').pause();field.dialog.close()}
@@ -523,9 +525,9 @@ function mountAlbum(root,db,images,inside) {
   const tabs=[['all','All'],...Object.entries(kinds),['checked','Checked this visit']];
   const option=([k,label])=>action('workfilter:'+k,es(label),'fp-chip').replace('<button ','<button aria-pressed="'+(workFilter===k)+'" ');
   return '<section class="wk"><h3>Can you help?</h3><p>Pick a question you know something about. If you read a page, you can see the original before looking at the family’s answer. You can send your notes to '+es(db.rel[1].short)+' to check.</p>'+
-   '<div class="wk-tools"><div class="fp-tabs">'+ls(tabs,option)+'</div><input id="tm-worksearch" type="search" value="'+es(workSearch)+'" placeholder="Name, place, or subject" aria-label="Search the jobs"></div>'+
+   '<div class="wk-tools"><div class="fp-tabs">'+ls(tabs,option)+'</div><input id="tm-worksearch" type="search" value="'+es(workSearch)+'" placeholder="Name, place, or subject" aria-label="Search these questions"></div>'+
    '<p id="tm-workcount" role="status"></p><div id="tm-workitems" class="wk-grid"></div>'+
-   '<p class="tm-quiet">A tick only marks a job for this visit. It doesn’t change the family tree. Closing or reloading the page clears the ticks and drafts.</p></section>'
+   '<p class="tm-quiet">A tick marks a question for this visit. It doesn’t change the family tree. Closing or reloading the page clears the ticks and drafts.</p></section>'
  }
  function renderJobs(){
   if(!get('workitems'))return;
@@ -533,16 +535,141 @@ function mountAlbum(root,db,images,inside) {
   const rows=workList.filter(j=>(workFilter==='all'||(workFilter==='checked'?stateFor(j).checked:workFilter===j.kind))&&
    search.every(s=>norm([j.title,j.ask,j.context,j.query,...idsInStory(j.s).map(i=>db.rel[i].n)].join(' ')).includes(s)));
   const n=workList.filter(j=>stateFor(j).checked).length;
-  get('workcount').textContent=rows.length+' of '+workList.length+' jobs · '+n+' checked on this visit';
+  get('workcount').textContent=rows.length+' of '+workList.length+' questions · '+n+' checked on this visit';
   get('workitems').innerHTML=ls(rows,j=>{
    const st=stateFor(j),mark=st.checked?'✓ Checked':st.literal||st.meaning?'Draft':'';
    return '<article>'+action('review:'+j.id,'<img alt="" data-photo="'+images[j.code]+'"><span><small>'+es(kinds[j.kind])+(mark?' · '+mark:'')+'</small><strong>'+es(j.title)+'</strong></span>','wk-launch')+
     '<p>'+es(j.ask)+'</p><div class="wk-links">'+action('review:'+j.id,(j.kind==='read'?'See the page':j.kind==='memory'?'See the photograph':'See the details')+' ›','tm-text')+
     shareLink('desk'+j.id,'Copy link')+'</div></article>'
-  })||'<div class="wk-empty"><p>'+(workFilter==='checked'&&!n?'No jobs ticked yet.':'No matching jobs.')+'</p>'+action('workfilter:reset','Show all jobs')+'</div>';
+  })||'<div class="wk-empty"><p>'+(workFilter==='checked'&&!n?'No questions ticked yet.':'No matching questions.')+'</p>'+action('workfilter:reset','Show all questions')+'</div>';
   get('worksearch').oninput=e=>{workSearch=e.target.value;renderJobs()}
  }
+// The album contains a page guide only. The reader can open the university
+ // copy in a separate tab or display selected plates from a matching local PDF.
+ const vg=db.volumeGuide;
+ let localPlates=null,releasePlate=()=>{};
+ const plateLink=(n,style='tm-text')=>vg?action('plates:'+n,es(vg.title),style):'';
+ function recentStories(){
+  const latest=db.discoveries;
+  if(!latest)return '';
+  return '<section class="va-feature"><img alt="'+es(docTitle(latest.image))+'" data-photo="'+images[latest.image]+'"><div><h3>'+es(latest.heading)+'</h3><p>'+es(latest.note)+'</p><div class="wk-links">'+plateLink(vg.defaultPage,'tm-deep')+ls(latest.stories,n=>action('read:'+n,es(S[n-1].title),'tm-text'))+'</div></div></section>'
+ }
+ function showPlates(arg,ctx,back){
+  if(!vg)return;
+  const rows=vg.pages,find=n=>rows.findIndex(row=>row[0]===+n);
+  let pos=find(arg);if(pos<0)pos=find(vg.defaultPage);
+  const origin='<div class="fp-links">'+linksHTML([['Open the university copy',vg.read],['Download the PDF · '+Math.round(vg.size/1e5)/10+' MB',vg.download]])+'</div>';
+  const list='<ol class="va-numbers">'+ls(rows,([p,title])=>'<li><span>'+p+'</span>'+es(title)+'</li>')+'</ol>';
+  modal(vg.title,'<div class="va"><div id="tm-va-intro"><p>'+es(vg.overview)+'</p><p class="va-first" id="tm-va-first"></p>'+origin+
+    '<div class="va-source"><b>See the pictures here</b><p>Download the university PDF once, then choose it below. Your browser displays these '+rows.length+' pages from your copy. No file is uploaded.</p>'+
+    '<button class="tm-deep" id="tm-va-open" type="button">Choose the downloaded PDF</button><input type="file" id="tm-va-file" hidden accept=".pdf,application/pdf">'+
+    '<div id="tm-va-status" role="status" aria-live="polite"></div></div></div>'+
+    '<div id="tm-va-plate" hidden><div class="va-pager"><button type="button" id="tm-va-prev" aria-label="Previous photograph">‹</button><select id="tm-va-choice" aria-label="Photograph">'+
+    ls(rows,([p,title])=>as(p,p+' · '+title))+'</select><button type="button" id="tm-va-next" aria-label="Next photograph">›</button></div>'+
+    '<div class="va-controls"><button type="button" id="tm-va-fitpic">Fit photo</button><button type="button" id="tm-va-fit">Fit page</button><button type="button" id="tm-va-out" aria-label="Zoom out">−</button><button type="button" id="tm-va-in" aria-label="Zoom in">+</button><span id="tm-va-label" role="status"></span></div>'+
+    '<div class="va-window" id="tm-va-window" role="region" aria-label="Photograph. Tap to enlarge or use the zoom controls and arrow keys." tabindex="0"><div class="va-sheet" id="tm-va-sheet"><img draggable="false" id="tm-va-img" alt=""></div></div>'+
+    '<p class="va-say" id="tm-va-caption"></p><div class="wk-links"><button type="button" id="tm-va-release">Close my copy</button><small>Only open in this tab</small></div></div>'+
+    '<div class="va-notes" id="tm-va-notes"><h3>Pages in the PDF</h3>'+list+'</div>'+
+    '<p class="va-credit">'+es(vg.credit)+'</p><div class="wk-links">'+action('read:'+vg.story,es(S[vg.story-1].title),'tm-text')+'<span id="tm-va-share"></span></div></div>',ctx,back);
+  const at=name=>get('va-'+name);
+  const view=at('window'),sheet=at('sheet'),pic=at('img'),input=at('file'),state=at('status'),open=at('open');
+  let src='',scale=1,active=true,observer=null,framed=false;
+  const revoke=()=>{if(src)URL.revokeObjectURL(src);src=''};
+  releasePlate=()=>{active=false;observer?.disconnect();revoke();releasePlate=()=>{}};
+  const zoom=(next,centre,fit=false)=>{
+   const w=view.clientWidth,h=view.clientHeight;
+   if(!w||!h)return;
+   const r=sheet.getBoundingClientRect(),box=view.getBoundingClientRect();
+   const ratio=(x,y)=>Math.max(0,Math.min(1,x/Math.max(1,y)));
+   let x=ratio((centre?.x??(box.left+w/2))-r.left,r.width),y=ratio((centre?.y??(box.top+h/2))-r.top,r.height);
+   framed=fit;
+   if(fit){
+    const [left,top,right,bottom]=rows[pos][4]||[0,0,188,265];
+    x=(left+right)/376;y=(top+bottom)/530;
+    next=Math.min(w*188/(right-left),h*265/(bottom-top)*2482/3510)/Math.min(w,h*2482/3510)
+   }
+   scale=Math.min(6,Math.max(1,next));
+   const width=Math.floor(Math.min(w,h*2482/3510)*scale),height=Math.floor(width*3510/2482);
+   sheet.style.width=width+'px';sheet.style.height=height+'px';
+   sheet.style.marginTop=Math.max(0,(h-height)/2)+'px';
+   view.scrollLeft=x*width-view.clientWidth/2;view.scrollTop=y*height-view.clientHeight/2;
+   view.classList.toggle('va-enlarged',scale>1&&!fit);
+   at('fitpic').setAttribute('aria-pressed',String(fit));at('fit').setAttribute('aria-pressed',String(!fit&&scale<=1));
+   at('out').disabled=scale<=1;at('in').disabled=scale>=6
+  };
+  const paint=()=>{
+   if(!active)return;
+   const [n,title]=rows[pos],loaded=!!localPlates;
+   ctx[1]=String(n);revoke();
+   at('intro').hidden=loaded;at('notes').hidden=loaded;at('plate').hidden=!loaded;
+   at('share').innerHTML=shareLink('plates'+n,loaded?'Copy link to this page':'Copy guide link');
+   if(!loaded){
+    pic.removeAttribute('src');
+    at('first').textContent='PDF page '+n+' · '+title;
+    at('notes').querySelectorAll('li').forEach((li,i)=>i===pos?li.setAttribute('aria-current','page'):li.removeAttribute('aria-current'));
+    return
+   }
+   at('label').textContent=(pos+1)+' of '+rows.length+' · PDF '+n;
+   at('choice').value=n;at('caption').textContent=title;
+   pic.alt=title;pic.src=src=URL.createObjectURL(localPlates[pos]);
+   at('prev').disabled=pos===0;at('next').disabled=pos===rows.length-1;
+   zoom(1,null,true)
+  };
+  open.onclick=()=>input.click();
+  input.onchange=async()=>{
+   const file=input.files?.[0];input.value='';
+   if(!file)return;
+   state.textContent='Checking the university edition…';open.disabled=true;
+   try{
+    const fail='This doesn’t match the university edition. Choose the unaltered PDF from the download above. You can also use the page numbers below.';
+    if(file.size!==vg.size){state.textContent=fail;return}
+    const copy=await file.arrayBuffer(),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',copy));
+    if(!active)return;
+    if(Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('')!==vg.hash){state.textContent=fail;return}
+    localPlates=rows.map(([,,offset,len])=>new Blob([copy.slice(offset,offset+len)],{type:'image/jpeg'}));
+    state.textContent='';paint();at('choice').focus({preventScroll:true});field.dialog.scrollTop=0
+   }catch{if(active)state.textContent='Couldn’t open the file. Use the page numbers below in your PDF reader.'}
+   finally{if(active)open.disabled=false}
+  };
+  at('release').onclick=()=>{localPlates=null;paint();state.textContent='Closed. Your downloaded PDF stays on your device.';open.focus({preventScroll:true});field.dialog.scrollTop=0};
+  at('choice').onchange=e=>{const n=find(e.target.value);if(n>=0){pos=n;paint()}};
+  at('prev').onclick=()=>{if(pos>0){pos--;paint()}};
+  at('next').onclick=()=>{if(pos<rows.length-1){pos++;paint()}};
+  at('in').onclick=()=>zoom(scale*1.6);at('out').onclick=()=>zoom(scale/1.6);at('fit').onclick=()=>zoom(1);
+  at('fitpic').onclick=()=>zoom(1,null,true);
+  let pan=null;
+  view.onpointerdown=e=>{
+   if(e.button!==0||pan)return;
+   view.setPointerCapture(e.pointerId);pan={id:e.pointerId,left:view.scrollLeft,top:view.scrollTop,x:e.clientX,y:e.clientY}
+  };
+  view.onpointermove=e=>{
+   if(!pan||pan.id!==e.pointerId)return;
+   const dx=e.clientX-pan.x,dy=e.clientY-pan.y;
+   if(Math.hypot(dx,dy)>5)pan.moved=true;
+   if(pan.moved){view.scrollLeft=pan.left-dx;view.scrollTop=pan.top-dy}
+  };
+  view.onpointerup=e=>{
+   if(pan?.id!==e.pointerId)return;
+   if(!pan.moved)zoom(scale>4?1:scale*2,{x:e.clientX,y:e.clientY});
+   pan=null
+  };
+  view.onpointercancel=view.onlostpointercapture=()=>{pan=null};
+  view.onkeydown=e=>{
+   if(e.ctrlKey||e.altKey||e.metaKey)return;
+   if(e.key==='+'||e.key==='=')zoom(scale*1.6);
+   else if(e.key==='-')zoom(scale/1.6);
+   else if(e.key==='0')zoom(1);
+   else if(e.key==='ArrowLeft'&&scale===1&&pos>0){pos--;paint()}
+   else if(e.key==='ArrowRight'&&scale===1&&pos<rows.length-1){pos++;paint()}
+   else return;
+   e.preventDefault();e.stopPropagation()
+  };
+  if(typeof ResizeObserver==='function'){observer=new ResizeObserver(()=>{if(active&&localPlates)zoom(scale,null,framed)});observer.observe(view)}
+  paint()
+ }
+
  function workActions(k,arg,el){
+  if(k==='plates'){book(k,arg);return true}
   if(k==='workfilter'){
    if(arg==='reset'){workSearch='';get('worksearch').value=''}
    workFilter=arg==='reset'?'all':arg;
@@ -566,7 +693,7 @@ function mountAlbum(root,db,images,inside) {
   const top='<div class="wk-lead"><div><div class="tm-label" id="tm-wk-label">'+es(label)+'</div><p>'+es(task.ask)+'</p></div>'+doc+'</div>';
   const lens='<div class="wk-lens"><div class="wk-bar"><button type="button" id="tm-wk-minus" aria-label="Zoom picture out">−</button><output id="tm-wk-zoom" aria-live="polite">100%</output><button type="button" id="tm-wk-plus" aria-label="Zoom picture in">+</button><button type="button" id="tm-wk-fit">Fit page</button><label><input type="checkbox" id="tm-wk-contrast"> More contrast</label></div>'+
    '<div class="wk-paper" id="tm-wk-paper" role="region" tabindex="0" aria-label="Original picture. Use the arrow keys to move when enlarged."><img draggable="false" id="tm-wk-main" alt="Original picture for '+es(label)+'" data-photo="'+images[p]+'"></div>'+
-   '<p class="wk-instruct">Tap to enlarge. Drag to move across the page. ‘Fit page’ brings back the whole picture.</p></div>';
+   ''+(!onlyImage&&!scand&&task.hint?'<p class="wk-hint">'+es(task.hint)+'</p>':'')+'<p class="wk-instruct">Tap to enlarge. Drag to move across the page. ‘Fit page’ brings back the whole picture.</p></div>';
   const compare='<details class="wk-compare"><summary>Compare with the family’s reading</summary>'+context+'<div class="wk-reading">'+ls(s.body,t=>'<p>'+es(t)+'</p>')+'</div></details>';
   const fillIn='<div class="wk-fields">'+(!scand?context+question:'')+
     (kind!=='memory'?area('literal',scand?'What does the page say?':'What did you find? Copy the wording if you can.',work.literal)+
@@ -807,7 +934,7 @@ function mountAlbum(root,db,images,inside) {
   if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
   let top='';
   if(!words.length&&!branch){
-   const openers=[165,152,53,147,124,142,5,166,168];
+   const openers=[...new Set([165,...(db.discoveries?.stories||[]),152,53,147,124,142,5,166,168])];
    top='<div class="ft-browse">'+ls(openers,n=>{
     const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
     const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
@@ -835,7 +962,7 @@ function mountAlbum(root,db,images,inside) {
   const images='<div class="tm-shelf'+(s.pics.length===1?' tm-one':'')+'">'+picks+'</div><p class="tm-caption">'+es(s.caption)+'</p>';
   const mapped=ls(associated,e=>action('located:'+e.id,es(loc(e.p)+' · '+(e.untimed?'undated':e.d))+' on the map'));
   const text=ls(s.body,p=>'<p class="tm-sbody">'+es(p)+'</p>')+(n===80?db.ui[4]+ls(db.tale,x=>'<p class="tm-sbody">'+es(x)+'</p>')+'</details>':'');
-  return '<article class="tm-ch ft-story">'+intro+who+text+(s.listen?'<div class="fp-links wk-listen">'+linksHTML([s.listen])+'</div>':'')+storyExtra(n)+images+
+  return '<article class="tm-ch ft-story">'+intro+who+text+(s.listen?'<div class="fp-links wk-listen">'+linksHTML([s.listen])+'</div>':'')+(s.plates?'<div class="va-cta">'+plateLink(s.plates,'tm-deep')+'</div>':'')+storyExtra(n)+images+
    '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+jobButtons(n)+storyTail(n)+after+
    '<div class="tm-wrap tm-ends">'+(n>1?action('turn:'+(n-1),'‹ '+sn(n-1)):'')+action('index','All stories')+(n<S.length?action('turn:'+(n+1),sn(n+1)+' ›'):'')+'</div></article>'
  }
@@ -878,6 +1005,7 @@ function mountAlbum(root,db,images,inside) {
  }
  const shareLink=(suffix,label)=>db.web&&db.web.share?action('share:'+suffix,label,'k-share'):'';
  function openEntry(request){
+  if(/^plates\d{3}$/.test(request)&&vg){book('plates',request.slice(6));return}
   if(/^desk\d{0,2}$/.test(request)){
    const task=jobById(request.slice(4));overview.openResearch('desk');
    if(task)book('review',task.id);
@@ -912,7 +1040,7 @@ function mountAlbum(root,db,images,inside) {
  }
  function book(doit,arg,back=false){
   const ctx=[doit,arg];let s;
-  if(doit==='review'){
+  if(doit==='plates'){showPlates(arg,ctx,back)}else if(doit==='review'){
    const task=jobById(arg);if(task)readingPage(task,ctx,back)
   }else if(doit==='lens'){
    const [num,key]=arg.split('~'),s=S[+num-1];
@@ -930,7 +1058,7 @@ function mountAlbum(root,db,images,inside) {
    modal('Photographs and sources','<div class="tm-ch">'+ls(db.credit,([n,t])=>'<h3>'+es(n)+'</h3><p>'+es(t)+'</p>')+'</div>',ctx,back)
   }else if(doit==='gallery'){
    const all=galleryData();
-   modal('All '+all.length+' pictures','<div class="tm-ch"><div class="tm-wrap">'+action('idpics','Photographs to identify')+action('index','All stories')+'</div><label class="tm-seek">Find a picture or a story<input id="tm-look" type="search" placeholder="Name, place, date, or picture number"></label><div id="tm-gallery"></div></div>',ctx,back);
+   modal('All '+all.length+' pictures','<div class="tm-ch"><div class="tm-wrap">'+action('idpics','Photographs to identify')+action('index','All stories')+(vg?plateLink(vg.defaultPage,'tm-deep'):'')+'</div><label class="tm-seek">Find a picture or a story<input id="tm-look" type="search" placeholder="Name, place, date, or picture number"></label><div id="tm-gallery"></div></div>',ctx,back);
    get('look').value=shelfWord;get('look').oninput=e=>{shelfWord=e.target.value;shelfAt=0;fillShelf(all)};fillShelf(all)
   }else if(doit==='idpics'){
    modal('Photographs to identify','<div class="tm-ch"><p>If you recognise someone, count from the left as you look at the picture. A date, a place, or a memory of who took the photograph would also help.</p><div class="tm-wrap">'+action('gallery','All '+galleryData().length+' pictures','tm-deep')+action('index','All stories')+'</div><div class="tm-shelf">'+ls(Object.entries(db.help),([k,[n,a,t,p]])=>'<div>'+picture(k)+'<strong>'+pad(n)+' '+es(a)+' · '+es(t)+'</strong><p>'+es(p)+'</p>'+action('note:'+n+'-'+a,'Add a name or a note','tm-text')+'</div>')+'</div></div>',ctx,back)
@@ -2318,8 +2446,9 @@ function mountAlbum(root,db,images,inside) {
      '<div id="cone-tip" hidden></div></div>'+
     '<p class="co-help" id="cone-help">Choose a dot or a name. Drag to turn and tilt. Zoom with two fingers, the wheel, or + and −. Use the arrow keys to rotate.</p>'+
     '<div class="co-branches" aria-label="Filter by branch">'+tool('every','All branches')+filters+'</div>'+
+    '<details id="cone-years" class="co-read co-years"><summary>People and birth years by generation</summary><p>G1 is the ring at the tip. Open a row for the names in that ring and choose one to see the connection. The bars run from the earliest to the latest recorded birth in each row. Some dates are approximate. People without a birth year are included in the list.</p><div id="cone-register"></div></details>'+
     '<div class="co-key"><span><i></i>Parent</span><span><i></i>Couple</span><span><i></i>Family account</span><span><i></i>TBC</span><span><i></i>Selected route</span></div>'+
-    '<details class="co-read"><summary>How to read the cone</summary><p>Each ring is one generation. The youngest are at the narrow end. In the whole family, the rings follow the rows of the full tree. Switch to ‘Ancestors’ to put one person at the tip and follow their parents back. Dots are spaced to help you see them. Their positions don’t tell you anyone’s age. When you filter a branch or shorten the tree, the selected route stays visible.</p><p>The colours group people by branch in the family papers. A branch can include spouses. A dotted line shows a relationship described by the family, including people known as aunts. A dashed line means the link still needs checking. A gold line follows the selected route, which may include a partner or family friend.</p><p>Choose ‘Trace to’ to reach any name, including dots behind one another. Shift and drag to move a magnified view. Press Home to fit the cone.</p></details></div>'+
+    '<details class="co-read"><summary>How to read the cone</summary><p>Each ring is one generation, starting at the narrow end. ‘b.’ shows only the birth years we have for that ring. In the whole family, the rings follow the rows of the full tree. Switch to ‘Ancestors’ to put one person at the tip and follow their parents back. Dots are spaced to help you see them. Their positions don’t tell you anyone’s age. When you filter a branch or shorten the tree, the selected route stays visible.</p><p>The colours group people by branch in the family papers. A branch can include spouses. A dotted line shows a relationship described by the family, including people known as aunts. A dashed line means the link still needs checking. A gold line follows the selected route, which may include a partner or family friend.</p><p>Choose ‘Trace to’ to reach any name, including dots behind one another. Shift and drag to move a magnified view. Press Home to fit the cone.</p></details></div>'+
     '<aside id="cone-info" aria-label="Selected person and connection"></aside></div><div id="cone-summary" class="tm-rs" role="status"></div>';
    const canvas=c('view'),ctx=canvas.getContext('2d'),info=c('info'),stage=c('stage'),tip=c('tip');
    const button=k=>host.querySelector('[data-cone="'+k+'"]');
@@ -2328,7 +2457,39 @@ function mountAlbum(root,db,images,inside) {
    let route=[],lit=new Set(),activeEdges=new Set(),nodes=[],visible=[],shownEdges=[],rows=[],points=[],hover=0;
    let tilt=.245,turn=-.04,zoom=1,dx=0,dy=0,spin=false,last=0,frame=0,width=0,height=0,ratio=1,mounted=false;
    const fingers=new Map();
-   let gesture=null,labels=[];
+   let gesture=null,labels=[],bands=[];
+   // Only read actual birth labels. Never use map events, deaths, or inferred generation lengths.
+   function readBirth(id){
+    const m=/^(?:b\.\s*)?((?:c\.\s*)?((?:1[6789]|20)\d\d)(?:\/\d{1,4})?)(?=$|[–-])/.exec(rm[id].b||'');
+    return m?{text:m[1],year:+m[2]}:null
+   }
+   const birth=new Map(people.map(p=>[p.id,readBirth(p.id)]));
+   const allYears=[...birth.values()].filter(Boolean).map(b=>b.year);
+   const lowYear=Math.floor(Math.min(...allYears,1800)/10)*10,highYear=Math.ceil(Math.max(...allYears,2000)/10)*10;
+   const pct=year=>100*(year-lowYear)/(highYear-lowYear);
+   function groupRings(){
+    const byRing=rows.map(()=>[]);
+    for(const n of visible)byRing[n.row].push(n.id);
+    bands=byRing.map((ids,l)=>{
+     const dates=ids.map(id=>birth.get(id)).filter(Boolean).sort((a,b)=>a.year-b.year);
+     const lo=dates[0],hi=dates.at(-1);
+     return {l,ids,n:dates.length,lo,hi,dates:lo?lo.text+(lo.year<hi.year?'–'+hi.text:''):''}
+    });
+    if(c('years').open)listRings()
+   }
+   function listRings(){
+    const out=c('register'),opened=new Set([...out.querySelectorAll('details[open]')].map(el=>+el.dataset.ring));
+    out.innerHTML='<div class="co-axis"><span>'+lowYear+'</span><span>Birth years</span><span>'+highYear+'</span></div>'+
+     ls(bands.filter(b=>b.ids.length),({ids,l,n,lo,hi,dates})=>{
+      const line=n?'<i style="left:'+pct(lo.year)+'%;width:'+Math.max(0,pct(hi.year)-pct(lo.year))+'%"></i>':'';
+      const who=ls(ids,id=>{
+       const when=birth.get(id);
+       return tool('ringpick-'+id,'<i style="--dot:'+tone(id)+'"></i><span>'+es(rm[id].n)+'</span>'+(when?'<small>b. '+es(when.text)+'</small>':'')).replace('<button ','<button aria-pressed="'+(chosen===id)+'" ')
+      });
+      return '<details data-ring="'+l+'"'+(opened.has(l)?' open':'')+'><summary><b>G'+(l+1)+'</b> · '+ids.length+(ids.length===1?' person':' people')+'<span>'+(n?es(dates)+' · '+n+(n===1?' birth':' births'):'No birth years recorded')+'</span><em aria-hidden="true">'+line+'</em></summary><div class="co-names">'+who+'</div></details>'
+     })
+   }
+   c('years').ontoggle=()=>{if(c('years').open)listRings()};
    function foremost(id){
     const family=lineage(id);
     return [...family.keys()].sort((a,b)=>family.get(b)-family.get(a)||a-b)[0]
@@ -2411,7 +2572,7 @@ function mountAlbum(root,db,images,inside) {
     c('level').setAttribute('aria-valuetext',limit+' of '+maximum+' generations, selected route kept in view');
     pressed('every',!branch);branches.forEach((k,i)=>pressed('branch-'+i,k===branch));
     c('end').value=chosen;
-    if(profile)renderProfile();
+    groupRings();if(profile)renderProfile();
     request()
    }
    function renderProfile(){
@@ -2553,7 +2714,10 @@ function mountAlbum(root,db,images,inside) {
      ring.forEach(xy);path(ring,'#699184',.85,l<limit?.5:.24);
      if(!flat&&!mini&&zoom<=1.1&&extent){
       const a=ring.reduce((q,p)=>p.x<q.x?p:q);
-      caption(a.x-40,a.y-10,'G'+(l+1),'#57726a')
+      const key='G'+(l+1),stamp=bands[l]?.dates;
+      const s=stamp&&width>680&&(bands[l].n>=2||bands[l].ids.length===1)?key+' · b. '+stamp.replace('–',' to '):'';
+      ctx.font='13px "Segoe UI",sans-serif';
+      if(!s||!caption(a.x-Math.ceil(ctx.measureText(s).width)-19,a.y-10,s,'#425e54'))caption(a.x-40,a.y-10,key,'#57726a')
      }
     }
     if(!flat)for(const s of [20,60])path(guide.map(r=>r[s]),'#648980',.85,.38,[2,5]);
@@ -2700,6 +2864,10 @@ function mountAlbum(root,db,images,inside) {
      branch=key==='every'||focus===branch?'':focus;fit();update()
     }
     if(key.startsWith('pick-'))select(+key.slice(5));
+    if(key.startsWith('ringpick-')){
+     c('years').open=false;select(+key.slice(9));
+     canvas.focus({preventScroll:true});stage.scrollIntoView({block:'center',behavior:'instant'})
+    }
     if(['angle','above','side'].includes(key)){tilt=key==='angle'?.245:key==='above'?Math.PI/2:0;fit()}
    });
    window.addEventListener('blur',halt);
@@ -2987,7 +3155,7 @@ function mountAlbum(root,db,images,inside) {
     '<div class="fp-actions">'+action('credits','Photographs and acknowledgements')+'</div></section>'
   }
   function newFindings(){
-   return '<h3>'+es(db.research.head)+'</h3><div class="fp-discover">'+ls(db.research.cases,([n,title,evidence,question,next,topic,k])=>
+   return recentStories()+'<h3>'+es(db.research.head)+'</h3><div class="fp-discover">'+ls(db.research.cases,([n,title,evidence,question,next,topic,k])=>
     '<article>'+str('case:'+n,'<img data-photo="'+images[k]+'" alt="'+es(docTitle(k))+'"><span><small>'+es(S[n-1].when)+'</small><strong>'+es(title)+'</strong></span>','fp-question')+
      '<p>'+es(guideLine(n))+'</p><div class="fp-actions">'+str('case:'+n,'What we know','tm-text')+stbtn(n,'Read story '+n)+'</div></article>')+'</div>'
   }
