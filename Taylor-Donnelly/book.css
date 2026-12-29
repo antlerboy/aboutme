@@ -1115,3 +1115,43 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
 @media(max-width:420px){
  .tm #ft-rail .fp-step{padding-inline:7px;min-width:61px}
 }
+
+/* Shortcuts to related households remain readable even when the tree is zoomed out. */
+.tm .ft-cousins{margin:0 0 10px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:var(--pale);padding:0 12px 1px}
+.tm .ft-cousins>summary{padding:7px 0 6px;color:var(--deep);font:600 14px/1.3 var(--font);cursor:pointer;width:fit-content}
+.tm .ft-groups,.tm .ft-branch,.tm .ft-branch>div{display:flex;align-items:center}
+.tm .ft-groups{gap:9px 24px;flex-wrap:wrap;padding:0 0 7px}
+.tm .ft-branch{gap:10px}
+.tm .ft-branch>span{font:500 14px/1.3 var(--font);color:var(--fine);white-space:nowrap}
+.tm .ft-branch>div{gap:4px}
+.tm .ft-groups button.ft-jump{background:#fffef9;border:1px solid #c7d3cb;border-radius:6px;color:#1e4e41;font:600 14px/1.2 var(--font);min-height:33px;padding:5px 12px}
+.tm .ft-groups button.ft-jump:hover{background:#e6eee8;border-color:#679783}
+.tm .ft-groups button.ft-jump[aria-pressed=true]{background:#1c5548;border-color:#1c5548;color:#fff}
+.tm #ft-desk .ft-smaller .ft-labelled small{display:block;font-size:16px;line-height:1.05}
+@media(max-width:950px){
+ .tm .ft-cousins{padding-inline:8px;margin-bottom:7px}
+ .tm .ft-groups{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:5px}
+ .tm .ft-branch{align-items:flex-start;flex-direction:column;gap:4px}
+ .tm .ft-groups button.ft-jump{padding-inline:9px}
+}
+@media(max-width:625px){
+ .tm .ft-cousins>summary{font-size:13px}
+ .tm .ft-groups{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+ .tm .ft-branch{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:3px}
+ .tm .ft-branch>span{font-size:13px}
+ .tm .ft-groups button.ft-jump{font-size:13px;padding:4px 9px;min-height:33px;min-width:51px}
+}
+@media(max-width:350px){
+ .tm .ft-branch{grid-template-columns:81px 1fr}
+ .tm .ft-branch>span{font-size:12px}
+ .tm .ft-groups button.ft-jump{min-width:43px;padding-inline:6px}
+}
+
+.tm .k-context{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;line-height:1.35;color:#254d43;font:500 14px/1.35 var(--font);padding:6px 10px;background:#f4edda;border:1px solid #c8cab6;border-bottom:0;border-radius:7px 7px 0 0}
+.tm .k-context>*+*::before{content:'·';font-weight:500;margin:0 7px;color:#776d56}
+.tm .k-context strong{color:#813c1c;font-weight:700}
+.tm .k-context+.k-tree{border-top-left-radius:0;border-top-right-radius:0}
+@media(max-width:650px){.tm .k-context{font-size:13px;padding:5px 7px}}
+
+.tm #ft-desk .ft-node b{overflow-wrap:anywhere}
+.tm #ft-desk .ft-smaller .ft-node b{font-size:19px}
