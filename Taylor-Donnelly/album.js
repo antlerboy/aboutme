@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=5e61e4f15c15e5a0':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=2afabd5ddecc3bee':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -781,35 +781,62 @@ function mountAlbum(root,db,images,inside) {
    const subject=num.startsWith('p')?db.rel[+num.slice(1)]:null;
    const familyEntry=!!subject&&letter==='relative';
    const reply=familyEntry?{ask:''}:replySubject(arg,s,letter,marker),memoId=[num,letter,marker].join('-');
-   const reference=num.startsWith('ref')?db.records[Number(num.slice(3))-1]:null;const prefix=familyEntry?'Relative of '+subject.n+' · tree entry '+subject.id:reference?'Source · '+reference[0]:subject?'Family tree · '+subject.n:s?reply.ref+' · '+s.title:db.ui[7];
+   const reference=num.startsWith('ref')?db.records[Number(num.slice(3))-1]:null;const prefix=familyEntry?'Family of '+subject.n+' · tree entry '+subject.id:reference?'Source · '+reference[0]:subject?'Family tree · '+subject.n:s?reply.ref+' · '+s.title:db.ui[7];
    const familyFields=familyEntry?
-     '<div class="ft-relative"><h3>'+es(subject.n)+'</h3><p>One relative at a time. A first name or nickname is enough. For children, please leave out birthdays, schools, and addresses.</p>'+
-     '<label class="tm-seek">Name to use on the tree<input id="tm-family-name" type="text" maxlength="110" autocomplete="off"></label>'+
-     '<label class="tm-seek">How are they related to '+es(subject.n)+'?<select id="tm-family-role">'+
-     ['Choose a relationship','Child','Parent','Partner or spouse','Sibling','Grandchild','Grandparent','Cousin','Stepchild','Stepparent','Half-sibling','Other or unsure'].map((name,i)=>as(i?name:'',name)).join('')+'</select></label>'+
-     '<label class="tm-seek" id="tm-family-extra" hidden>Other parent, if known<input id="tm-family-parent" type="text" maxlength="110" autocomplete="off"><small>Leave this blank if you’re unsure. We’ll only link a parent you name.</small></label>'+
-     '<label class="tm-seek">How do you know, or who can confirm it?<input id="tm-family-source" type="text" maxlength="240" autocomplete="off" placeholder="For example, I’m their aunt"></label></div>':'';
+     '<div class="ft-relative"><h3>'+es(subject.n)+'</h3><p>A first name or nickname is enough. For children, please leave out birthdays, schools, and addresses.</p>'+
+     '<div id="tm-relatives"></div><button type="button" id="tm-add-person">+ Add another relative</button></div>':'';
    modal(familyEntry?'Add a child or relative':db.ui[8],'<div class="tm-ch">'+(familyEntry?familyFields:'<h3>'+es(prefix)+db.ui[9])+
    (reply.ask?'<p class="fp-ask">'+es(reply.ask)+'</p>':'')+voiceForm()+
    '<label class="tm-seek">'+(familyEntry?'Anything else, including what still needs checking':'Your note')+'<textarea rows="'+(familyEntry?2:5)+'" id="tm-note" placeholder="I remember …"></textarea></label><label class="tm-seek">Your name, if you’d like to add it<input id="tm-sender" type="text"></label>'+
-   (familyEntry?'<p class="ft-permission">Leave the box ticked to tell Benjamin privately. Untick it only if the person, or a child’s parent or guardian, is happy for the family to see this on the tree.</p>':'')+
+   (familyEntry?'<p class="ft-permission">Leave the box ticked to tell Benjamin privately. This applies to everyone in the note. Untick it only with permission from each person or, for a child, their parent or guardian.</p>':'')+
    db.ui[10]+'<p class="fp-policy">'+es(db.reviewNote)+'</p>'+
    db.ui[11]+action('copy','Copy note','tm-deep')+action('text','Save as text')+'<a class="tm-wa" href="https://wa.me/" id="tm-wa" rel="noreferrer noopener" target="_blank">Open WhatsApp ↗</a></div>'+
    '<p class="tm-quiet" id="tm-say" role="status">Nothing is sent automatically. A draft stays here until you close this file.</p><textarea class="tm-selectable" id="tm-fallback" readonly hidden aria-label="Note to copy"></textarea></div>',ctx,back);
    clipId=memoId;voiceLabel=prefix;voiceLabels.set(clipId,prefix);showVoice();if(voiceNotes.has(clipId))get('voice').open=true;
    const memo=draft[memoId]||(draft[memoId]={body:'',only:familyEntry});
-   const relFields=familyEntry?['family-name','family-role','family-parent','family-source']:[];
-   for(const field of relFields)get(field).value=memo[field]||'';
+   const relRows=[];
+   const insertRelative=(saved={})=>{
+    const section=document.createElement('fieldset'),row={section,saved};
+    section.className='ft-relrow';
+    section.innerHTML='<legend>Relative '+(relRows.length+1)+'</legend>'+
+     '<label class="tm-seek">Name to use on the tree<input type="text" maxlength="110" autocomplete="off"></label>'+
+     '<label class="tm-seek">How are they related to '+es(subject.n)+'?<select>'+
+     ['Choose a relationship','Child','Parent','Partner or spouse','Sibling','Grandchild','Grandparent','Cousin','Stepchild','Stepparent','Half-sibling','Other or unsure'].map((name,i)=>as(i?name:'',name)).join('')+'</select></label>'+
+     '<label class="tm-seek" hidden>Other parent, if known<input type="text" maxlength="110" autocomplete="off"><small>Leave this blank if you’re unsure. We’ll only link a parent you name.</small></label>'+
+     '<label class="tm-seek">How do you know, or who can confirm it?<input type="text" maxlength="240" autocomplete="off" placeholder="For example, I’m their aunt"></label>'+
+     (relRows.length?'<button type="button" class="tm-text">Leave this person out</button>':'');
+    [row.name,row.role,row.parent,row.source]=section.querySelectorAll('input,select');
+    for(const key of ['name','role','parent','source'])row[key].value=saved[key]||'';
+    row.omit=section.querySelector('button');
+    if(row.omit)row.omit.onclick=()=>{
+     saved.out=!saved.out;
+     if(!saved.out)get('only').checked=true;
+     fill();
+    };
+    section.oninput=fill;
+    relRows.push(row);get('relatives').appendChild(section);
+    return row;
+   };
    get('note').value=memo.body;get('sender').value=signature;get('only').checked=memo.only;
    const fill=()=>{
     memo.body=get('note').value;memo.only=get('only').checked;signature=get('sender').value;
     let details='';
     if(familyEntry){
-     for(const field of relFields)memo[field]=get(field).value;
-     const [name,role,parent,source]=relFields.map(field=>memo[field].trim());
-     const child=role==='Child'||role==='Stepchild';
-     get('family-extra').hidden=!child;
-     details=[name?'Name · '+name:'Name to check',role?role+' of '+subject.n:'Relationship to check',child?(parent?'Other parent · '+parent:'No other parent specified'):'',source?'Source · '+source:'Source to check'].filter(Boolean).join('\n');
+     memo.people=relRows.map(row=>row.saved);
+     details=relRows.map((row,i)=>{
+      const saved=row.saved;
+      for(const key of ['name','role','parent','source'])saved[key]=row[key].value;
+      const [name,role,parent,source]=[saved.name,saved.role,saved.parent,saved.source].map(s=>s.trim());
+      const child=role==='Child'||role==='Stepchild';
+      row.parent.closest('label').hidden=!child;
+      if(row.omit){
+       row.omit.textContent=saved.out?'Include this person again':'Leave this person out';
+       row.section.classList.toggle('ft-omitted',!!saved.out);
+      }
+      row.section.querySelector('legend').textContent='Relative '+(i+1)+(saved.out?' · left out':'');
+      if(saved.out||(!name&&!role&&!source))return '';
+      return [name?'Name · '+name:'Name to check',role?role+' of '+subject.n:'Relationship to check',child?(parent?'Other parent · '+parent:'No other parent specified'):'',source?'Source · '+source:'Source to check'].filter(Boolean).join('\n');
+     }).filter(Boolean).join('\n\n');
     }
     message=[prefix,details,memo.body.trim(),signature.trim(),memo.only?'Please keep this between us.':familyEntry?'The family may see this on the tree once Benjamin has checked it.':''].filter(Boolean).join('\n\n');
     get('wa').href='https://wa.me/?text='+encodeURIComponent((s?(db.ui[6]+sn(s.id)+(letter?', picture '+letter:'')+(Number(marker)?', number '+Number(marker):'')+(marker==='case'?', question':'')):db.ui[7])+'\n');
@@ -823,7 +850,16 @@ function mountAlbum(root,db,images,inside) {
     get('fallback').value=message;get('fallback').hidden=true;
     get('say').textContent=message.length>1200?'For a longer message, use Copy note or Save as text.':'Nothing is sent automatically. A draft stays here until you close this file.'
    };
-   for(let q of ['note','sender','only',...relFields])get(q).oninput=fill;
+   for(let q of ['note','sender','only'])get(q).oninput=fill;
+   if(familyEntry){
+    (memo.people||[{}]).forEach(saved=>insertRelative(saved));
+    get('add-person').onclick=()=>{
+     const row=insertRelative();
+     get('only').checked=true;
+     fill();
+     row.section.scrollIntoView({block:'start'});row.name.focus({preventScroll:true});
+    };
+   }
    fill()
   }
  }
@@ -1718,7 +1754,8 @@ function mountAlbum(root,db,images,inside) {
    }
   }
   function qReadText(txt){
-   const earlier=line=>line.replace(new RegExp('\\b'+db.formerFirst+'\\b','g'),rm[1].short);
+   const earlier=line=>(db.headingAliases||[]).reduce((s,[id,pos])=>s.split(rm[id].search.split(' ')[pos]).join(rm[id].short),line.replace(new RegExp('\\b'+db.formerFirst+'\\b','g'),rm[1].short));
+   const knownHeading=line=>db.topics.some(t=>t.t===earlier(line)||t.oldHeadings?.includes(earlier(line)));
    const lines=txt.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
    if(!['Notes for the family tree','Questions for the family'].includes(lines[0])||txt.includes('\u0000'))throw Error('format');
    let header=true,by='',only=false,active=0,answer=[],items=new Map(),legacy=new Map(),count=0;
@@ -1740,14 +1777,14 @@ function mountAlbum(root,db,images,inside) {
      else if(title!==q&&title!==t.prior?.[n]&&title!==t.previous?.[n]&&!t.earlier?.[n]?.includes(title))throw Error('version');
      flush();active=n;header=false;count++;continue
     }
-    if(!line&&db.topics.some(t=>t.t===earlier(lines[i+1]||''))&&!lines[i+2]){
+    if(!line&&knownHeading(lines[i+1]||'')&&!lines[i+2]){
      let j=i+2;while(j<lines.length&&!lines[j].trim())j++;
      if(/^Q\d{3}\s+/.test(lines[j]||'')){i=j-1;continue}
     }
     if(header){
      if(line.startsWith('From '))by=line.slice(5).trim();
      else if(earlier(line)===db.ui[20])only=true;
-     else if(line.trim()&&!db.topics.some(t=>t.t===earlier(line)))throw Error('format')
+     else if(line.trim()&&!knownHeading(line))throw Error('format')
     }else answer.push(line)
    }
    flush();
