@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=abed25be690a95aa':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=32bef74b4236e74d':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -926,7 +926,7 @@ function mountAlbum(root,db,images,inside) {
  window.addEventListener('pagehide',leaveClip);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClip()});
 
- const storyEntries=S?S.map(z=>norm([pad(z.id),z.title,z.when,...z.body,z.caption,storyPlaces(z.id),guideLine(z.id),...idsInStory(z.id).flatMap(i=>[db.rel[i].n,db.rel[i].full,db.rel[i].search])].join(' '))):[];
+ const storyEntries=S?S.map(z=>norm([pad(z.id),z.title,z.when,z.keywords||'',...z.body,z.caption,storyPlaces(z.id),guideLine(z.id),...idsInStory(z.id).flatMap(i=>[db.rel[i].n,db.rel[i].full,db.rel[i].search])].join(' '))):[];
  const whoBtn=(i,name='')=>action('gotoperson:'+i,es(name||db.rel[i].n),'ft-who');
  const sections=()=>'<label class="tm-seek">Family or subject<select id="tm-shelfpick">'+as(0,'All stories')+ls(db.shelves,([title],i)=>as(i+1,title))+'</select></label>';
  function feedList(txt=''){
@@ -936,7 +936,7 @@ function mountAlbum(root,db,images,inside) {
   if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
   let top='';
   if(!words.length&&!branch){
-   const openers=[...new Set([165,...(db.discoveries?.stories||[]).filter((id,j,arr)=>arr.findIndex(n=>S[n-1].pics[0]===S[id-1].pics[0])===j),152,53,147,124,142,5,166,168])];
+   const openers=[...new Set([...(db.featuredStories||[]),165,...(db.discoveries?.stories||[]).filter((id,j,arr)=>arr.findIndex(n=>S[n-1].pics[0]===S[id-1].pics[0])===j),152,53,147,124,142,5,166,168])];
    top='<div class="ft-browse">'+ls(openers,n=>{
     const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
     const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
