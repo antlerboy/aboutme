@@ -1315,6 +1315,8 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
 }
 
 /* Original images and questions for the family */
+.tm .wk-related{margin:12px 0;padding:10px 0;border-block:1px solid #c8d4cc;align-items:baseline}
+.tm .wk-related button,.tm .fp-searchlog .fp-actions button{white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .tm .wk-listen{margin:12px 0 22px}
 .tm .wk-listen a{display:inline-flex;align-items:center;min-height:42px;padding:8px 15px;font-weight:600;border-radius:6px;background:#184d43;color:white;text-decoration:none}
 .tm .wk-listen a:is(:hover,:focus){text-decoration:underline;color:white}

@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=2823ac1f190c2236':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=169e42e8fa1d1c81':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -511,6 +511,10 @@ function mountAlbum(root,db,images,inside) {
  let workFilter='all',workSearch='';
  const kinds={read:'Read a page',record:'Check a record',ask:'Ask an archive',memory:'Share a memory'};
  const jobById=id=>workList.find(task=>task.id===Number(id));
+ function jobButtons(n,wrap=true){
+  const buttons=ls(workList.filter(j=>j.s===n||j.related?.includes(n)),j=>action('review:'+j.id,es(j.title),'tm-text'));
+  return wrap&&buttons?'<div class="tm-wrap wk-related"><b>Can you help?</b>'+buttons+'</div>':buttons
+ }
  function stateFor(task){
   if(!workState.has(task.id))workState.set(task.id,{literal:'',meaning:'',other:'',source:'',sure:'',checked:false});
   return workState.get(task.id)
@@ -832,7 +836,7 @@ function mountAlbum(root,db,images,inside) {
   const mapped=ls(associated,e=>action('located:'+e.id,es(loc(e.p)+' · '+(e.untimed?'undated':e.d))+' on the map'));
   const text=ls(s.body,p=>'<p class="tm-sbody">'+es(p)+'</p>')+(n===80?db.ui[4]+ls(db.tale,x=>'<p class="tm-sbody">'+es(x)+'</p>')+'</details>':'');
   return '<article class="tm-ch ft-story">'+intro+who+text+(s.listen?'<div class="fp-links wk-listen">'+linksHTML([s.listen])+'</div>':'')+storyExtra(n)+images+
-   '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+storyTail(n)+after+
+   '<div class="tm-wrap">'+action('note:'+n,'Add a memory or a correction','tm-deep')+shareLink(''+n,'Copy story link')+mapped+'</div>'+jobButtons(n)+storyTail(n)+after+
    '<div class="tm-wrap tm-ends">'+(n>1?action('turn:'+(n-1),'‹ '+sn(n-1)):'')+action('index','All stories')+(n<S.length?action('turn:'+(n+1),sn(n+1)+' ›'):'')+'</div></article>'
  }
  function captioned(k,n,letter){
@@ -1502,7 +1506,7 @@ function mountAlbum(root,db,images,inside) {
     const image=priv?picture(i):action('pic:'+i+'~'+(s.find(n=>S[n-1].pics.includes(i))||start),'<img data-photo="'+images[i]+'" alt="'+es(docTitle(i))+'">','tm-art','Enlarge '+docTitle(i));
     record='<article class="k-fact"><div class="k-thumb">'+image+'</div><div class="k-text"><div class="tm-label">'+es(label)+'</div><h2>'+es(h)+'</h2><p>'+es(b)+'</p>'+
      '<div class="k-links">'+news+ls(s.slice(1),a=>stbtn(a,sn(a)))+'</div></div><div class="k-source"><h3>Where this comes from</h3><p>'+es(source)+'</p>'+
-     '<div class="k-links">'+literal+via+add+((db.townOrigins?.[sel.p]||P[sel.p].aliases)?'<details class="fp-precision"><summary>About this pin</summary><p>'+es(db.townOrigins?.[sel.p]||'The marker gives a place connected with the story.')+'</p>'+(P[sel.p].aliases?'<small>Other search terms · '+es(P[sel.p].aliases)+'</small>':'')+'</details>':'')+'</div></div></article>'+
+     '<div class="k-links">'+literal+via+(sel.indexRef?str('refone:'+sel.indexRef,'Read the index note','tm-text'):'')+add+((db.townOrigins?.[sel.p]||P[sel.p].aliases)?'<details class="fp-precision"><summary>About this pin</summary><p>'+es(db.townOrigins?.[sel.p]||'The marker gives a place connected with the story.')+'</p>'+(P[sel.p].aliases?'<small>Other search terms · '+es(P[sel.p].aliases)+'</small>':'')+'</details>':'')+'</div></div></article>'+
      '<div class="k-members">'+sortedMarks+(pick?str('place:'+mapDot,'All at '+es(loc(mapDot))+' ›','tm-text'):'')+'</div>';
     emit(label+'. '+h+'. '+peopleNames(sel.w)+'. '+source)
    }else{
@@ -2324,7 +2328,7 @@ function mountAlbum(root,db,images,inside) {
    let route=[],lit=new Set(),activeEdges=new Set(),nodes=[],visible=[],shownEdges=[],rows=[],points=[],hover=0;
    let tilt=.245,turn=-.04,zoom=1,dx=0,dy=0,spin=false,last=0,frame=0,width=0,height=0,ratio=1,mounted=false;
    const fingers=new Map();
-   let gesture=null;
+   let gesture=null,labels=[];
    function foremost(id){
     const family=lineage(id);
     return [...family.keys()].sort((a,b)=>family.get(b)-family.get(a)||a-b)[0]
@@ -2402,7 +2406,7 @@ function mountAlbum(root,db,images,inside) {
     const ids=new Set(visible.map(p=>p.id));
     shownEdges=edges.filter(e=>ids.has(e.a)&&ids.has(e.b)&&(!direct||e.type==='parent'||activeEdges.has(e.k)));
     const count=visible.filter(matched).length,extra=visible.length-count;
-    c('count').textContent=count+(count===1?' person':' people')+(extra?' + '+extra+' on the route':'')+' · '+(direct?'From '+rm[base].short:maximum+' generations in the tree');
+    c('count').textContent=count===0?'No matches · Showing the selected route':count+(count===1?' person':' people')+(extra?' + '+extra+' on the route':'')+' · '+(direct?'From '+rm[base].short:maximum+' generations in the tree');
     c('level').value=limit;c('n').textContent=limit+' / '+maximum;
     c('level').setAttribute('aria-valuetext',limit+' of '+maximum+' generations, selected route kept in view');
     pressed('every',!branch);branches.forEach((k,i)=>pressed('branch-'+i,k===branch));
@@ -2534,7 +2538,7 @@ function mountAlbum(root,db,images,inside) {
     const disk=(p,r,fill)=>{
      ctx.beginPath();ctx.arc(p.x,p.y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
     };
-    const used=[];
+    const used=[];labels=[];
     function caption(x,y,label,ink,bold=false,dark=false){
      const size=mini?11.5:13;
      ctx.font=(bold?'600 ':'')+size+'px "Segoe UI",sans-serif';
@@ -2592,7 +2596,7 @@ function mountAlbum(root,db,images,inside) {
      const locations=[[x+12,y-10],[x-bw-12,y-10],[x-bw/2,y-34],[x-bw/2,y+13],[x+10,y-30],[x-bw-10,y-30],[x+10,y+9],[x-bw-10,y+9]];
      for(const [cx,cy]of locations){
       if(points.some(q=>q.id!==id&&(lit.has(q.id)||by)&&q.x>cx-5&&q.x<cx+bw+5&&q.y>cy-5&&q.y<cy+25))continue;
-      if(caption(cx,cy,label,by?tone(id):'#213d38',true,id===chosen)){labelled.add(id);return}
+      if(caption(cx,cy,label,by?tone(id):'#213d38',true,id===chosen)){labelled.add(id);labels.push([id,...used.at(-1)]);return}
      }
      if(!short)callout(id,true,by)
     }
@@ -2611,6 +2615,7 @@ function mountAlbum(root,db,images,inside) {
     if(button('out').disabled!==(zoom<=.7))button('out').disabled=zoom<=.7
    }
    function at(p,max){
+    for(const [who,x,y,w,h] of labels)if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h)return who;
     let id=0,best=max;
     for(const m of points){
      const d=Math.hypot(m.x-p.x,m.y-p.y);
@@ -2971,7 +2976,7 @@ function mountAlbum(root,db,images,inside) {
    return '<section class="fp-searchlog"><h3>Search notes · '+es(db.reportDate)+'</h3><p>'+es(db.sourceIntro)+'</p>'+
    '<label>Search these notes <input type="search" id="family-log-query" placeholder="Name, place, year, or archive"></label><div id="family-log-items">'+
    ls(rows,([n,t,status,body])=>'<article class="fp-logitem"><div><small>'+es(status)+'</small><h4>'+es(t)+'</h4></div><div><p>'+es(body)+'</p>'+
-    '<div class="fp-actions">'+stbtn(n,S[n-1].title)+str('case:'+n,'Open question','tm-text')+'</div>'+
+    '<div class="fp-actions">'+stbtn(n,S[n-1].title)+(db.research.cases.some(it=>it[0]===n)?str('case:'+n,'Open question','tm-text'):jobButtons(n,false))+'</div>'+
     (db.albumSources[n]?.length?'<details><summary>Sources for this story</summary><div class="fp-links">'+linksHTML(db.albumSources[n])+'</div></details>':'')+
     '</div></article>')+'</div><p id="family-nomatch" hidden>Try another name or year.</p><p class="fp-sub">'+es(db.research.author)+'</p></section>'
   }
