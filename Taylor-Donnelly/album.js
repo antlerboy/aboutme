@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=0f9430076bc24c2c':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=d50fde3c52dafd95':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -1128,7 +1128,9 @@ function mountAlbum(root,db,images,inside) {
     for(let p of best)for(let n of pathTo(p,tohome).slice(1,3)){
      if(adj(n).some(k=>keep.has(k)))add(n)
     }
-    for(let p of best)for(let n of rm[p].ch)add(n);
+    // Keep the children of each selected parent together even on a narrow screen.
+    for(let p of best)for(let n of rm[p].ch)keep.add(n);
+    if(pick)for(let parent of rm[pick].pa)for(let sib of rm[parent].ch)keep.add(sib);
     for(let p of best)for(let parent of rm[p].pa)for(let sib of rm[parent].ch)add(sib);
     if(keep.size<=4)for(let n of rnd)for(let i of rm[n].pa.flatMap(g=>rm[g].pa))add(i)
    }
@@ -1143,7 +1145,7 @@ function mountAlbum(root,db,images,inside) {
    const lev=gens.map(g=>[...keep].filter(i=>rm[i].l===g).sort((i,j)=>rm[i].x-rm[j].x));
    const nmax=Math.max(...lev.map(v=>v.length)),mbl=h<260||w<420;
    const dx=mbl?6:11,gap=wide?14:dx,edge=mbl?6:13;
-   const nodeW=wide?123:clip(Math.floor((w-2*edge+gap)/nmax)-gap,mbl?78:91,mbl?120:151);
+   const nodeW=wide?123:clip(Math.floor((w-2*edge+gap)/nmax)-gap,mbl&&nmax===5?62:mbl?78:91,mbl?120:151);
    const cw=nodeW+gap;
    const gapY=wide?36:mbl?13:24;
    const nh=wide?61:clip(Math.floor((h-2*edge+gapY)/lev.length)-gapY,mbl?43:53,mbl?57:68);
@@ -1428,7 +1430,7 @@ function mountAlbum(root,db,images,inside) {
    });
    const nodes=ls(people.slice().sort((a,b)=>a.l-b.l||a.tx-b.tx),d=>{
     const {x,y}=coord(d.id),status=d.pending?'TBC':d.id===177||d.id===201?'Died':d.id===203?'Kuma':'';
-    let subtitle=[d.b,status].filter(Boolean).join(' · ');
+    let subtitle=[d.b,status,d.subtitle].filter(Boolean).join(' · ');
     return '<button type="button" class="ft-node" data-kin="member:'+d.id+'" data-pid="'+d.id+'" style="left:'+(x-nodeWidth/2)+'px;top:'+y+'px;width:'+nodeWidth+'px;height:'+nodeHeight+'px" aria-pressed="false" title="'+es(d.full+(subtitle?' · '+subtitle:''))+'"><b>'+es(d.n)+'</b>'+(subtitle?'<small>'+es(subtitle)+'</small>':'')+'</button>'
    });
    return '<svg width="'+naturalW+'" height="'+naturalH+'" viewBox="0 0 '+naturalW+' '+naturalH+'" aria-hidden="true">'+other+traces+'</svg>'+nodes
@@ -1489,7 +1491,7 @@ function mountAlbum(root,db,images,inside) {
    const reveal=show=>{list.hidden=!show;find.setAttribute('aria-expanded',String(show))};
    function suggest(){
     const terms=norm(find.value).split(' ').filter(Boolean);
-    const rank=d=>norm(d.n)===norm(find.value)?0:norm(d.n).split(' ').includes(terms[0])?1:norm(d.n).startsWith(terms[0])?2:3;
+    const rank=d=>norm(d.short||"")===norm(find.value)&&d.full!==d.n?-1:norm(d.n)===norm(find.value)?0:norm(d.n).split(' ').includes(terms[0])?1:norm(d.n).startsWith(terms[0])?2:3;
     const result=byname.filter(d=>terms.every(w=>norm([d.n,d.full,d.search].join(' ')).split(' ').some(k=>k.startsWith(w)))).sort((a,b)=>rank(a)-rank(b));
     list.innerHTML=ls(result,d=>str('member:'+d.id,'<strong>'+es(d.n)+'</strong><span>'+es(d.about.split('. ')[0])+'</span>'))||'<p>No match. Try a first name.</p>';
     list.scrollTop=0;reveal(true)
