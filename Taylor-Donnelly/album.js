@@ -9,7 +9,7 @@
  let session,opening=false,vol,invitation,viewer;
  async function unseal(name){
   if(!/^(?:book|film|\d{3})\.bin$/.test(name))throw Error('Entry');
-  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=8562764f4fc0b665':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
+  const response=await fetch('./media/'+name+(name==='book.bin'?'?v=abed25be690a95aa':name==='film.bin'?'?v=81eefbe27d240bca':''),{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',redirect:'error'});
   if(!response.ok)throw Error('Unavailable');
   const block=new Uint8Array(await response.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:utf.encode('album/1/'+name),tagLength:128},session,block.subarray(12));
@@ -487,8 +487,10 @@ function mountAlbum(root,db,images,inside) {
   const a=S[n-1],caption=db.captions?.[k]||a.caption,q=picQuestion(k,n),link=db.photoEdges?.[k];
   const tip=link?action('relationship:'+link.join('-'),'How are '+es(db.rel[link[0]].short)+' and '+es(db.rel[link[1]].short)+' related?','tm-text'):'';
 
+  const ref=db.photoReferences?.[k];
+  const credit=ref?'<div class="fp-links va-photo-credit">'+linksHTML([ref])+whoBtn(ref[2],db.rel[ref[2]].n+' on the tree')+'</div>':'';
   const sub=caption&&caption!==q?'<p>'+es(caption)+'</p>':'';
-  return '<h3>'+es(docTitle(k))+'</h3>'+sub+
+  return '<h3>'+es(docTitle(k))+'</h3>'+sub+credit+
    '<div class="fp-invite"><p>'+es(q)+'</p><div class="fp-actions">'+action('note:'+n+'-'+letter+'-photo','Write an answer','tm-deep')+
     action('voice:'+n+'-'+letter+'-photo','Leave a voice note')+'</div></div>'+
    '<div class="fp-actions">'+action('read:'+n,'Read '+es(a.title),'tm-text')+tip+shareLink(''+n+(letter||'A'),'Copy picture link')+'</div>'
@@ -934,7 +936,7 @@ function mountAlbum(root,db,images,inside) {
   if(/^\d{1,3}$/.test(txt)&&+txt>0)show.sort((a,b)=>Number(b.id===+txt)-Number(a.id===+txt));
   let top='';
   if(!words.length&&!branch){
-   const openers=[...new Set([165,...(db.discoveries?.stories||[]),152,53,147,124,142,5,166,168])];
+   const openers=[...new Set([165,...(db.discoveries?.stories||[]).filter((id,j,arr)=>arr.findIndex(n=>S[n-1].pics[0]===S[id-1].pics[0])===j),152,53,147,124,142,5,166,168])];
    top='<div class="ft-browse">'+ls(openers,n=>{
     const z=S[n-1];const k=n===147?z.pics[4]:z.pics[0];
     const thumbnail=picture(k).replace('data-do="pic:'+k+'"','data-do="read:'+n+'"').replace(/aria-label="[^"]*"/,'aria-label="'+es(z.title)+'"');
@@ -1368,6 +1370,85 @@ function mountAlbum(root,db,images,inside) {
   const frameFit={
    gb:[-1.77,52.39,6.05,3.75,.627],ldn:[-.213,51.484,.651,.318,.635],
    world:[14,10,315,132,.86],eu:[9.65,49.35,28.5,14.6,.64]};
+// Never send a place far across the map to make room for all its neighbours.
+  // Groups are calculated in screen pixels and opened from the same keyboard and
+  // touch controls as the other markers. Detail panes still have individual dots.
+  function packTowns(raw,m,all,box,selected,lit){
+   if(priv)return raw;
+   const groups=[],bands=db.mapBands||{};
+   const band=k=>bands[k]||(marea(k)==='ldn'&&m!=='gb'?'gb':marea(k));
+   for(const pt of raw){
+    const kind=band(pt.k);
+    const detail=m==='world'&&box[2]<70&&marea(pt.k)==='world';
+    const r=detail?0:m==='world'?(all?15:24):m==='gb'&&!all&&kind==='ldn'?22:m==='eu'&&kind==='gb'?16:0;
+    if(!r){groups.push(pt);continue}
+    let best=null,dist=r;
+    for(const a of groups){
+     if(a.band!==kind)continue;
+     const d=Math.hypot(pt.x-a.x,pt.y-a.y);
+     if(d<dist){best=a;dist=d}
+    }
+    if(!best){groups.push({...pt,band:kind,near:[pt.k]});continue}
+    const n=best.near.push(pt.k);
+    best.x=best.sx+=(pt.x-best.sx)/n;best.y=best.sy+=(pt.y-best.sy)/n
+   }
+   for(const o of groups){
+    if(o.near?.length>1){
+     o.near.sort((a,b)=>Number(selected===b)-Number(selected===a)||Number(lit.has(b))-Number(lit.has(a))||byTown[b].length-byTown[a].length||loc(a).localeCompare(loc(b),'en'));
+     o.k=o.near[0];
+     const whole=o.near.length===stops.filter(k=>band(k)===o.band).length;
+     const region={ldn:'London',gb:'Britain',eu:'Europe'}[o.band]||bands[o.k];
+     o.caption=whole&&region?region:loc(o.k).split(',')[0]+' +'+(o.near.length-1)
+    }
+   }
+   return groups
+  }
+  function pickTownGroup(list){
+   const keys=list.split(',').map(k=>stops[Number(k)]).filter(k=>byTown[k]?.length);
+   if(!keys.length)return;
+   const near=keys.slice().sort((a,b)=>Number(b===sel.p)-Number(a===sel.p)||loc(a).localeCompare(loc(b),'en'));
+   const lead='<div class="mp-group"><p>The number on the map counts nearby places. Choose one to follow the family there.</p>';
+   const filter=keys.length>2?'<label class="tm-seek">Find a place or person<input id="tm-map-filter" type="search" placeholder="Town, name, or year"></label>':'';
+   const rows=near.map(k=>{
+    const entries=byTown[k];
+    const heading=[loc(k),P[k].aliases||''].join(' ');
+    return [k,entries.map(e=>[e,norm([heading,e.d,e.h,e.k,...e.w.map(i=>rm[i].n+' '+rm[i].search)].join(' '))])]
+   });
+   function showRows(q){
+    const words=norm(q).split(' ').filter(Boolean);
+    let count=0;
+    const result=ls(rows,([k,pairs])=>{
+    const entries=pairs.filter(([,t])=>words.every(w=>t.includes(w))).map(v=>v[0]);
+    if(!entries.length)return '';
+    count++;
+    const first=entries.includes(sel)?sel:entries[0],who=[...idset(entries)],n=entries.length;
+    const names=peopleNames(who.slice(0,3))+(who.length>3?' +'+(who.length-3):'');
+    const val='<span><b>'+es(loc(k))+'</b><small>'+n+(n===1?' entry':' entries')+'</small></span><span>'+es(names)+'</span><span>'+es(age(first))+' · '+es(first.h)+'</span>';
+    return str('choosetown:'+first.id,val,'mp-town').replace('<button ','<button aria-pressed="'+(sel.id===first.id)+'" ')
+    });
+    get('map-results').innerHTML=result;
+    get('map-total').textContent=count?(filter?count+' of '+near.length+' places':''):'No matching places in this group.'
+   }
+   modal('Choose a place',lead+filter+'<div role="status" id="tm-map-total"></div><div class="mp-places" id="tm-map-results"></div></div>',['mapgroup',list],false);
+   const search=get('map-filter');
+   if(search)search.oninput=()=>showRows(search.value);
+   showRows('')
+  }
+  function followTown(id){
+   const hit=item(+id);if(!hit)return;
+   const k=hit.p;
+   dismiss();const target=marea(k);
+   if(target==='gb'||target==='ldn'||target==='eu'){
+    zone=target;freeFrame=null
+   }else{
+    zone='world';
+    const [x,y]=P[k].xy,ref=frameFit.world;
+    freeFrame=[x,y,ref[2]*.18,ref[3]*.18,ref[4]]
+   }
+   showPlace(k,hit.id,false);
+   controls.pin.focus({preventScroll:true});nav.scrollIntoView({block:'start'})
+  }
+
   function paintMap(){
    let W=controls.map.clientWidth||620,H=controls.map.clientHeight||360;
    const all=zone==='all',little=W<475;
@@ -1388,15 +1469,17 @@ function mountAlbum(root,db,images,inside) {
     if(!all)middle={m,w,h,f,box};
     const bg=base(m,box,w,h,f).replace(/<g transform="translate\([^)]+\)" fill="#325c59">[\s\S]*?<\/g>$/,'');
     const can=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-    const pos=keys.map((k,i)=>{const [x,y]=f.point(P[k].xy);return {k,x,y,sx:x,sy:y,i}}).filter(p=>p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);
+    const rawPoints=keys.map((k,i)=>{const [x,y]=f.point(P[k].xy);return {k,x,y,sx:x,sy:y,i}}).filter(p=>p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);
+    const pos=packTowns(rawPoints,m,all,box,selected,lit);
+    const clustered=pos.some(o=>o.near?.length>1);
     const middleY=h*.5;
-    const margin=hit+1;
+    const margin=clustered?(all?10:13):hit+1;
     const adjust=o=>{
      o.x=clip(o.x,margin,w-margin);o.y=clip(o.y,margin,h-margin);
      if(o.x<65&&o.y<22)o.y=22;
      if(!all&&o.x>w-46&&o.y>h-122)o.x=w-47
     };
-    const pitch=Math.min(hit*2+.7,Math.sqrt(w*h/(pos.length||1))*.86);
+    const pitch=Math.min(clustered?(all?19:24):hit*2+.7,Math.sqrt(w*h/(pos.length||1))*.86);
     for(let pass=0;pass<102;pass++){
      let moves=0;
      for(let z of pos){
@@ -1407,12 +1490,14 @@ function mountAlbum(root,db,images,inside) {
       const a=pos[i],b=pos[j],d=can(a,b);
       if(d>=pitch-.005)continue;
       let dx=d?(a.x-b.x)/d:1,dy=d?(a.y-b.y)/d:0,amount=(pitch-d)*.503;
-      a.x+=dx*amount;a.y+=dy*amount;b.x-=dx*amount;b.y-=dy*amount;adjust(a);adjust(b);moves++
+      const wa=a.near?.length>1?8:1,wb=b.near?.length>1?8:1,stepA=2*wb*amount/(wa+wb),stepB=2*wa*amount/(wa+wb);
+      a.x+=dx*stepA;a.y+=dy*stepA;b.x-=dx*stepB;b.y-=dy*stepB;adjust(a);adjust(b);moves++
      }
      if(!moves&&pass>55)break
     }
     let paths='',dots='',tags='',legend='';
     let avoid=[[0,0,(m==='world'?89:65),22]];
+    if(!all)avoid.push([w-46,h-122,w,h]);
     for(let p of pos){
      const {x,y,sx,sy}=p;
      if(Math.hypot(x-sx,y-sy)>3.5)paths+='<path d="M'+trim(sx)+' '+trim(sy)+'L'+trim(x)+' '+trim(y)+'" stroke="#6b847d" stroke-opacity=".76" fill="none" stroke-width=".82"/>'+dot(sx,sy,1.25,'#506c65');
@@ -1425,16 +1510,24 @@ function mountAlbum(root,db,images,inside) {
      let {x,y,k}=o;x=trim(x);y=trim(y);
      const here=k===selected,rel=lit.has(k),count=byTown[k].length;
      let col=here?'#a64222':rel?'#c48a33':life?'#78918b':'#21645a',size=here?r+2:rel?r+1:r;
+     const many=o.near?.length>1;
      const pending=byTown[k].every(e=>e.q);
-     const label=loc(k)+' · '+count+' '+(count===1?'entry':'entries')+(P[k].area?' · approximate area':'')+(pending?' · TBC':'');
+     const label=many?o.caption+' · '+o.near.length+' places · choose a place'+(here?' · selected '+loc(k):''):loc(k)+' · '+count+' '+(count===1?'entry':'entries')+(P[k].area?' · approximate area':'')+(pending?' · TBC':'');
      let symbol=P[k].area?dot(x,y,size+5,col,'opacity=".15"'):'';
      if(here)symbol+=dot(x,y,size+3,'none','stroke="'+col+'" stroke-width="1.6"');
      symbol+=dot(x,y,size,col,'stroke="#fffdf5" stroke-width="1.4"');
      if(pending)symbol+=dot(x,y,Math.max(1.4,size*.43),'#fffdf5');
-     const body='<g class="k-dot" tabindex="0" data-kin="place:'+es(k)+'" role="button" aria-pressed="'+here+'" aria-label="'+es(label)+'"><title>'+es(label)+'</title>'+dot(x,y,Math.max(hit,size+2),'transparent')+symbol+'</g>';
+     const target=many?'mapgroup:'+o.near.map(q=>stops.indexOf(q)).join(','):'place:'+k;
+     if(many){
+      const radius=all?(little?8.4:9):11;
+      const tone=here?'#9d3919':rel?'#7d521c':'#175c50';
+      symbol=dot(x,y,radius,tone,'stroke="#fffdf5" stroke-width="1.6"')+
+        '<text text-anchor="middle" x="'+x+'" y="'+(y+(all?3:3.5))+'" style="pointer-events:none;font:bold '+(all?9:11)+'px Segoe UI,sans-serif;fill:white">'+o.near.length+'</text>'
+     }
+     const body='<g class="k-dot" tabindex="0" data-kin="'+es(target)+'" role="button" aria-pressed="'+here+'" aria-label="'+es(label)+'"><title>'+es(label)+'</title>'+dot(x,y,Math.max(hit,size+2),'transparent')+symbol+'</g>';
      dots=body+dots;
      if(!here&&labelled>=(all?(little?m==='gb'?3:0:m==='gb'?7:3):little?5:13))continue;
-     let txt=loc(k);let fs=little?10.5:11.5;
+     let txt=many&&!here?o.caption:loc(k);let fs=little?10.5:11.5;
      let tw=Math.min(w-8,Math.ceil(txt.length*fs*.574+14)),th=little?17.5:19;
      let pin=null;
      for(let [dx,dy]of [[11,-th/2],[-tw-11,-th/2],[-tw/2,-th-12],[-tw/2,12],[13,-th-6],[-tw-13,6],[13,7],[-tw-13,-th-8],[18,-th-23],[-tw-18,22],[-tw/2,29],[-tw/2,-th-29]]){
@@ -1684,6 +1777,8 @@ function mountAlbum(root,db,images,inside) {
    }
    const [what,arg]=el.dataset.kin.split(':');if(what!=='tick')stop();
    if(whoCommands(what,arg)||lifeCommands(what,arg)||researchCommands(what,arg))return;
+   if(what==='mapgroup'){pickTownGroup(arg);return}
+   if(what==='choosetown'){followTown(arg);return}
    if(what==='map'){zone=arg;freeFrame=null;paintMap()}
    if(what==='cleartrace'){pathOther=0;treeSelect(spot,true);return}
    if(what==='main'||what==='mapfrom'){
@@ -2273,7 +2368,7 @@ function mountAlbum(root,db,images,inside) {
   function personPhoto(i){
    const r=rm[i],k=db.portraits?.[i]?.[0],label=r.n.split(' ').filter(x=>x).slice(0,2).map(n=>n[0]).join('');
    if(!k)return '<span class="fp-monogram" aria-hidden="true">'+es(label)+'</span>';
-   return '<img class="fp-face" alt="" data-photo="'+images[k]+'">'
+   return '<img class="fp-face'+(db.photoReferences?.[k]?' va-group':'')+'" alt="" data-photo="'+images[k]+'">'
   }
   const proofButton=(id,txt='')=>{
    const pair=proofOf(id);if(!pair)return keyBtn(id,'On the tree');

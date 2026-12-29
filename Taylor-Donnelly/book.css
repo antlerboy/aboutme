@@ -1441,6 +1441,8 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
 .tm .va-sheet img{display:block;position:absolute;left:50%;top:50%;max-height:none;max-width:none;width:141.4182%;height:70.713%;object-fit:fill;transform:translate(-50%,-50%) rotate(-90deg);pointer-events:none}
 .tm .wk-lens .wk-hint{margin:8px 0;color:#25463b;font-size:14px;line-height:1.4}
 .tm .va-controls button,.tm.k-mounted .k-switch button,.tm #family-cone button{transition:box-shadow .12s}
+.tm #cone-info img.fp-face.va-group,.tm img.fp-face.va-group{object-fit:contain;background:#f3eedf}
+.tm .va-photo-credit{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:10px 0 14px}
 .tm .va .va-first{font-weight:600;color:#753b2d}
 .tm .va-numbers li[aria-current]{background:#efefdf;font-weight:600}
 .tm .va-controls button[aria-pressed=true]{background:#163e37;color:#fff}
@@ -1458,3 +1460,18 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
  .tm .va-controls button{font-size:14px;padding:4px 6px}
  .tm .va-controls span{font-size:12px}
 }
+
+.tm .mp-group{padding:14px 18px 20px}
+.tm .mp-group p{margin:0 0 10px;font-size:16px}
+.tm .mp-group .tm-seek{font-size:14px}
+.tm #tm-map-total{font-size:14px;color:#47635d;margin:6px 0}
+.tm .mp-places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px}
+.tm button.mp-town{white-space:normal;text-align:left;line-height:1.35;padding:11px 12px;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:3px;overflow-wrap:anywhere;min-width:0}
+.tm .mp-town[hidden]{display:none}
+.tm .mp-town[aria-pressed=true]{background:#e8efe4;border-color:#175749;color:#103b33}
+.tm .mp-town span{font-size:14px}
+.tm .mp-town span:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:5px;font-size:16px}
+.tm .mp-town small{white-space:nowrap}
+.tm .mp-town span:last-child{font-size:13px;color:#4b665d}
+.tm button.mp-town:hover,.tm button.mp-town:focus-visible{background:#f6eed8;color:#173831}
+@media(max-width:500px){.tm .mp-group{padding:10px}}
