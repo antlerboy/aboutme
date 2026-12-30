@@ -1,8 +1,23 @@
 {
-  "checked": "2026-12-29",
+  "checked": "2026-12-30",
   "coverage_start": "2026-09-21",
   "author": "Benjamin P Taylor",
   "works": [
+    {
+      "title": "How do you ask someone to help automate their job when you can’t tell them whether they’ll still have one afterwards?",
+      "date": "2026-12-30",
+      "url": "https://chosen-path.org/2026/12/30/how-do-you-ask-someone-to-help-automate-their-job/",
+      "aliases": [],
+      "authorship": "Benjamin P Taylor, published on Chosen Path.",
+      "description": "I can, of course, catch up on Sunday afternoon. As far as the director can then see, everything fitted into the working week.",
+      "tags": [
+        "technology",
+        "change",
+        "leadership"
+      ],
+      "author": "Benjamin P Taylor",
+      "source": "Chosen Path"
+    },
     {
       "title": "The past is a foreign country. They had quite good IT there.",
       "date": "2026-12-29",
