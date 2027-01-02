@@ -1475,3 +1475,19 @@ html{background:#f9f7f0;color:#163e38;min-height:100%;font-size:16px}body{margin
 .tm .mp-town span:last-child{font-size:13px;color:#4b665d}
 .tm button.mp-town:hover,.tm button.mp-town:focus-visible{background:#f6eed8;color:#173831}
 @media(max-width:500px){.tm .mp-group{padding:10px}}
+
+/* Feedback is kept in the reader's tab; explicit save and email actions. */
+.qa-sendstate{padding:10px 13px;background:#ecf0e6;border-left:4px solid var(--pines);margin:8px 0;font:500 14px/1.45 var(--font)}
+.qa-send{border:1px solid var(--rule);border-radius:8px;background:#f3f4e9;padding:14px 16px;margin:16px 0}
+.qa-send h3{margin:0 0 8px;font:600 19px/1.3 var(--font);color:var(--pines)}
+.qa-send p{margin:8px 0;overflow-wrap:anywhere}
+.tm .qa-send .tm-wrap{align-items:center;gap:8px}
+.tm .qa-send a.qa-email{display:inline-flex;align-items:center;min-height:44px;padding:9px 13px;background:var(--pines);color:#fff;border-radius:6px;text-decoration:none;font-weight:600;line-height:1.3}
+.tm .qa-send a.qa-email:hover,.tm .qa-send a.qa-email:focus-visible{background:var(--brick)}
+.qa-send #ft-status:empty{display:none}
+.qa-preview summary{font-weight:600;cursor:pointer;margin:10px 0}
+@media(max-width:590px){
+ .tm .qa-send .tm-wrap{display:grid;grid-template-columns:1fr}
+ .tm .qa-send .tm-wrap button,.tm .qa-send .tm-wrap a{justify-content:center;min-height:48px;width:100%;font-size:15px;text-align:center}
+ .qa-send{padding:12px}
+}
