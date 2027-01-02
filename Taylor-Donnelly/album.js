@@ -2095,7 +2095,7 @@ function mountAlbum(root,db,images,inside) {
    else viewbox('zoom',arg==='in'?1.24:1/1.24)
   }
 
-  let qPictures=false,qSkip=false,qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSent='',whoAnswers='';
+  let qPictures=false,qSkip=false,qPick=0,qReview=false,qBrowse=false,qFilter='',qOnly=false,qSaved='',whoAnswers='';
   const qAnswers=new Map(),oldText=new Map();
   const qTotal=()=>db.topics.reduce((n,t)=>n+t.qs.filter(Boolean).length,0);
   const qWording=(t,i)=>t.qs[i]||oldText.get(qNumber(t,i))||'';
@@ -2120,7 +2120,10 @@ function mountAlbum(root,db,images,inside) {
    let link=URL.createObjectURL(new Blob(['\ufeff',qSummary(all)],{type:'text/plain;charset=utf-8'}));
    a.download=all?'Questions for the family.txt':'My family notes.txt';a.href=link;root.appendChild(a);a.click();a.remove();
    setTimeout(()=>URL.revokeObjectURL(link),15000);
-   if(!all){qSent=qSummary();getFt('status').textContent='Check your Downloads folder for ‘My family notes.txt’. To carry on later, choose ‘Open saved answers’ and select that file.'}
+   if(!all){
+    qSaved=qSummary();qUpdate();
+    getFt('status').textContent="Download requested. Check Files or Downloads for My family notes.txt. Next, open an email to Benjamin and attach the file. Nothing has been sent by this website.";
+   }
   }
   const qImages={
    23:'158C',25:'157A',26:'157B',19:'1B',21:'146A',22:'147C',24:'146C',27:'146D',28:'146E',29:'147B',30:'147E',33:'145C',34:'145C',36:'158D',37:'148E',
@@ -2205,7 +2208,7 @@ function mountAlbum(root,db,images,inside) {
     }
     if(!whoAnswers.trim()&&by)whoAnswers=by;
     if(only)qOnly=true;
-    if(!prior&&!kept.length&&qSummary()===original.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim())qSent=qSummary();
+    if(!prior&&!kept.length&&qSummary()===original.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim())qSaved=qSummary();
     openQuestions('review');
     alert((added?'Opened '+added+(added===1?' answer.':' answers.'):'No new answers.')+(kept.length?' Kept the answers you typed here for '+kept.join(', ')+'. The versions in the file are different.':'')+' The file on your device is unchanged. Save a new copy after editing.')
    }catch(e){
@@ -2228,19 +2231,32 @@ function mountAlbum(root,db,images,inside) {
   function qUpdate(){
    const answers=qTaken();
    for(let e of getFt('questions').querySelectorAll('[data-kin="qa:review"]')){
-    e.textContent='My answers ('+answers.length+')';e.disabled=!answers.length
+    e.textContent='Save and send answers ('+answers.length+')';e.disabled=!answers.length
    }
    db.topics.forEach(t=>{
     let n=answers.filter(([k])=>1+Math.floor((k-1)/10)===t.id).length;
     let b=getFt('ans'+t.id);if(b)b.textContent=n?''+n:''
    });
-   let msg=qSummary(),email=getFt('mail'),big=getFt('bigmail');
+   let msg=qSummary(),email=getFt('mail'),big=getFt('bigmail'),state=getFt('sendstate');
+   if(state){
+    const count=answers.length===1?'1 answer':answers.length+' answers';
+    state.textContent=!answers.length?'Answers stay in this tab until you save them.':msg===qSaved
+      ?count+' – a matching file was opened or a download was requested. Check your Files/Downloads. The site has not sent an email.'
+      :count+' in this tab. Save and send your answers before closing or refreshing.';
+   }
+   const save=getFt('questions').querySelector('[data-kin="qa:save"]');
+   if(save)save.textContent='1. Download '+answers.length+(answers.length===1?' answer':' answers');
    if(getFt('result'))getFt('result').value=msg;
    if(email){
-    const href='mailto:'+db.web.reply+'?subject='+encodeURIComponent('Family tree · '+(whoAnswers.trim()||'Answers'))+'&body='+encodeURIComponent(msg);
-    let tooBig=href.length>1800;
-    email.href=tooBig?'mailto:'+db.web.reply+'?subject=Family%20tree%20notes':href;
-    email.textContent=tooBig?db.ui[21]:db.ui[22];big.hidden=!tooBig
+    const subject='Family tree – '+(whoAnswers.trim()||'Answers');
+    const address=db.web.reply;
+    const href='mailto:'+address+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(msg);
+    const tooBig=href.length>1800;
+    email.href=tooBig?'mailto:'+address+'?subject='+encodeURIComponent(subject):href;
+    email.textContent=tooBig?'2. Open email – attach your file':'2. Open email with answers';
+    big.textContent=tooBig
+     ?'Your answers are too long to fill into an email automatically. Attach My family notes.txt from Files or Downloads, or copy the text below and paste it into the email.'
+     :'Your email app should open a draft containing your answers. Check it includes the full text, or attach the downloaded file. You still need to press Send.';
    }
   }
   function qEditor(t,plain=false){
@@ -2251,10 +2267,10 @@ function mountAlbum(root,db,images,inside) {
    if(plain)return '<section class="qa-block" id="ft-block'+t.id+'"><div class="qa-line"><h2>'+es(t.t)+'</h2>'+str('qa:'+t.id,'Open this set')+'</div>'+arr.join('')+'</section>';
    return '<h2>'+es(t.t)+'</h2><div class="qa-help">If someone told you the story, it helps to know who. '+shareLink('q'+t.id,'Copy link to these questions')+'</div>'+
     '<details class="qa-more"><summary>People, stories, and pictures</summary><div class="tm-wrap">'+ls(t.p,i=>keyBtn(i))+'</div>'+ls(t.s,n=>'<div>'+stbtn(n,titleBook(n))+'</div>')+'</details>'+
-    arr.join('')+'<div class="tm-wrap">'+(t.id>1?str('qa:'+(t.id-1),'‹ Previous set'):'')+str('qa:review','My answers','tm-deep')+(t.id<db.topics.length?str('qa:'+(t.id+1),'Next set ›'):'')+'</div>'
+    arr.join('')+'<div class="tm-wrap">'+(t.id>1?str('qa:'+(t.id-1),'‹ Previous set'):'')+str('qa:review','Save and send answers','tm-deep')+(t.id<db.topics.length?str('qa:'+(t.id+1),'Next set ›'):'')+'</div>'
   }
   function qListed(){
-   return '<div class="qa-indexhead"><span id="ft-visible"></span>'+str('qa:review','My answers','tm-deep')+'</div><p hidden id="ft-none">No questions match. '+str('qa:list','Clear search and filters')+'</p>'+ls(db.topics,t=>qEditor(t,true))+'<div class="tm-wrap">'+str('qa:review','My answers','tm-deep')+'</div>'
+   return '<div class="qa-indexhead"><span id="ft-visible"></span>'+str('qa:review','Save and send answers','tm-deep')+'</div><p hidden id="ft-none">No questions match. '+str('qa:list','Clear search and filters')+'</p>'+ls(db.topics,t=>qEditor(t,true))+'<div class="tm-wrap">'+str('qa:review','Save and send answers','tm-deep')+'</div>'
   }
   function qMatch(){
    let count=0,words=norm(qFilter).split(' ').filter(Boolean);
@@ -2271,17 +2287,22 @@ function mountAlbum(root,db,images,inside) {
   }
   function qCheck(){
    const prev=qTaken().map(([n])=>n),ids=[...new Set(prev.map(n=>1+Math.floor((n-1)/10)))];
-   return '<h2>Your answers</h2><p>Check the text below. You can go back and change any answer. Nothing is sent until you send the message yourself.</p>'+
-    '<div class="tm-wrap">'+ls(ids,n=>str('qa:'+n,'Edit · '+es(db.topics[n-1].t)))+'</div>'+
-    '<label for="ft-author">Your name or how you’re related (optional)</label><input id="ft-author" autocomplete="off" value="'+es(whoAnswers)+'">'+
+   const recipient=db.web?.reply;
+   return '<h2>Save and send your answers</h2><p>You can answer as many questions as you like. Review any answer below before sending. The website never sends or stores your notes on a server.</p>'+
+    '<label for="ft-author">Your name or how you\'re related (optional)</label><input id="ft-author" autocomplete="off" value="'+es(whoAnswers)+'">'+
     '<label class="qa-tick"><input type="checkbox" id="ft-qonly"'+(qOnly?' checked':'')+db.ui[23]+
-    '<textarea id="ft-result" rows="10" aria-label="Answers to copy" readonly></textarea>'+
-    '<div class="tm-wrap">'+str('qa:copy','Copy my answers','tm-deep')+str('qa:save','Save as a text file')+(db.web?.reply?'<a id="ft-mail"></a>':'')+'</div>'+
-    '<p id="ft-bigmail" hidden>Your answers may be too long for a mail link. Copy and paste them into the email, or attach the saved file.</p><p id="ft-status" role="status"></p>'+
+    '<section class="qa-send" aria-label="Save and email your answers"><h3>Send your answers to Benjamin</h3>'+
+    '<p><strong>First download a copy, then send it by email.</strong> The site cannot check whether you sent the email.</p>'+
+    '<div class="tm-wrap">'+str('qa:save','1. Download answers','tm-deep')+(recipient?'<a id="ft-mail" class="qa-email"></a>':'')+'</div>'+
+    (recipient?'<p>Send to <strong>'+es(recipient)+'</strong>. If an email app does not open, address a new message yourself.</p>':'')+
+    '<p id="ft-bigmail"></p><p id="ft-status" role="status" aria-live="polite"></p></section>'+
+    '<details class="qa-preview" open><summary>Review or copy your answer text</summary><textarea id="ft-result" rows="10" aria-label="Your complete answers to copy" readonly></textarea>'+
+    '<div class="tm-wrap">'+str('qa:copy','Copy all answers')+'</div></details>'+
+    '<div class="tm-wrap">'+ls(ids,n=>str('qa:'+n,'Edit – '+es(db.topics[n-1].t)))+'</div>'+
     db.ui[24]
   }
   function qWarn(e){
-   if(qTaken().length&&qSummary()!==qSent){e.preventDefault();e.returnValue=''}
+   if(qTaken().length&&qSummary()!==qSaved){e.preventDefault();e.returnValue=''}
   }
   function openQuestions(id=0){
    if(priv||!db.topics)return;
@@ -2313,8 +2334,8 @@ function mountAlbum(root,db,images,inside) {
    qBrowse=id==='list'||(!id&&(!qPick||!getFt('answers')||qBrowse));
    qReview=id==='review'&&qTaken().length>0;
    setPane('questions');
-   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>Answer any question you like. Try a name, a place, or a picture number. <strong>Before closing this tab, use ‘My answers’ to save or copy your notes.</strong> You can reopen a saved file here.</p></div>'+
-    '<div class="tm-wrap">'+str('qa:list','See all '+qTotal())+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','My answers','tm-deep')+'</div></div>';
+   const head='<div class="qa-head"><div><h2>Questions for the family</h2><p>Answer any question you like. Try a name, a place, or a picture number. <strong>Use Save and send answers when you are ready. Download your notes before closing this tab.</strong> You can reopen the file and carry on later.</p></div>'+
+    '<div class="tm-wrap">'+str('qa:list','See all '+qTotal())+str('qa:all','Download questions')+str('qa:load','Open saved answers')+str('qa:review','Save and send answers','tm-deep')+'</div></div><p id="ft-sendstate" class="qa-sendstate" role="status" aria-live="polite"></p>';
    const side='<aside id="ft-topics"><input id="ft-topicfind" type="search" placeholder="Search all '+qTotal()+' questions" aria-label="Find a topic or a name" value="'+es(qFilter)+'"><div class="qa-toggles"><label><input type="checkbox" id="ft-filterphoto"'+(qPictures?' checked':'')+'> With pictures</label><label><input type="checkbox" id="ft-filterskip"'+(qSkip?' checked':'')+'> Unanswered</label></div><div id="ft-topiclist"></div></aside>';
    getFt('questions').innerHTML=head+'<input id="ft-import" type="file" hidden accept=".txt,text/plain"><p id="ft-restore" hidden role="status"></p><div class="qa-grid">'+side+'<section id="ft-answers"><select aria-label="Choose a topic" id="ft-topic">'+ls(db.topics,t=>as(t.id,pad(t.id)+' · '+t.t))+'</select>'+(qReview?qCheck():qBrowse?qListed():qEditor(db.topics[qPick-1]))+'</section></div>';
    getFt('import').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)qImport(file)};
@@ -2331,8 +2352,8 @@ function mountAlbum(root,db,images,inside) {
    if(arg==='all'||arg==='save'){qSave(arg==='all');return}
    if(arg==='copy'){
     const text=qSummary();
-    try{await navigator.clipboard.writeText(text);qSent=text;getFt('status').textContent='Copied. Paste the text into your message.'}
-    catch(e){getFt('result').focus();getFt('result').select();getFt('status').textContent='Choose Copy to save the selected text.'}
+    try{await navigator.clipboard.writeText(text);getFt('status').textContent='Copied. Paste the complete text into your email, then send it yourself. Download a copy before closing if you want to keep it.'}
+    catch(e){getFt('result').focus();getFt('result').select();getFt('status').textContent='Select Copy on your device, then paste the text into your email. Download a copy to keep it.'}
     return
    }
    openQuestions(arg)
